@@ -10,6 +10,7 @@ import com.doublebasshero.data.ProfileEntity
 import com.doublebasshero.data.Repository
 import com.doublebasshero.data.SessionEntity
 import com.doublebasshero.data.SessionStatus
+import com.doublebasshero.data.encodeComebacks
 import com.doublebasshero.data.encodeRunner
 import com.doublebasshero.data.encodeSets
 import com.doublebasshero.data.epoch
@@ -125,6 +126,7 @@ class SessionController(
         updatedAt = System.currentTimeMillis(),
         setsJson = encodeSets(r.sets),
         snapshot = if (status == SessionStatus.IN_PROGRESS) encodeRunner(r) else null,
+        comeback = encodeComebacks(SessionRunner.comebackResults(r)),
     )
 
     private fun persist() {
@@ -143,7 +145,7 @@ class SessionController(
         }
         if (SessionRunner.isTimed(step)) {
             val countIn = when (step) {
-                is Step.Work, is Step.BenchmarkTest -> 4
+                is Step.Work, is Step.BenchmarkTest, is Step.ComebackTest -> 4
                 is Step.Warmup -> 4 // 4 count-in clicks before every exercise, so you switch pattern cleanly
                 else -> 0
             }
@@ -212,7 +214,10 @@ class SessionController(
     fun advance() {
         val s = _state.value ?: return
         if (s.outcome != null) return
-        val finishedWork = s.step is Step.Work || s.step is Step.BenchmarkTest
+        val step = s.step
+        // The boss fight waits for the answer: "No" ends it, so Ready alone can't.
+        if (step is Step.Rest && step.test && s.runner.plan.isBenchmark && step.ratedExercise !in s.runner.tests) return
+        val finishedWork = step is Step.Work || step is Step.BenchmarkTest || step is Step.ComebackTest
         val r = SessionRunner.advance(s.runner)
         _state.value = s.copy(runner = r)
         if (finishedWork) metronome.chime()
@@ -242,7 +247,16 @@ class SessionController(
 
     fun rate(rating: FormRating) {
         val s = _state.value ?: return
+        // After a 4:00 test (also from the lock screen): Clean = "yes, clean for all 4 minutes".
+        if ((s.step as? Step.Rest)?.test == true) return answerTest(rating == FormRating.CLEAN)
         _state.value = s.copy(runner = SessionRunner.rate(s.runner, rating))
+        persist()
+    }
+
+    /** "Clean for all 4 minutes?" after a boss-fight or comeback test. */
+    fun answerTest(passed: Boolean) {
+        val s = _state.value ?: return
+        _state.value = s.copy(runner = SessionRunner.answerTest(s.runner, passed))
         persist()
     }
 
@@ -280,6 +294,7 @@ class SessionController(
         scope.launch {
             if (partial && s.runner.setsDone == 0) repo.deleteSession(s.sessionId)
             else repo.saveInProgress(entity(s.runner, s.date, s.startedAt, s.sessionId, status))
+            repo.applyComebacks(SessionRunner.comebackResults(s.runner), s.date)
         }
     }
 

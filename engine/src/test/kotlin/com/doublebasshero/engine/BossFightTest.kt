@@ -139,4 +139,16 @@ class BossFightTest {
         val now = LocalDateTime.of(2026, 11, 27, 18, 0)
         assertEquals(ResumeAction.DROP_BENCHMARK, ResumePolicy.decide(boss(), now, now))
     }
+
+    @Test fun `comeback results count only tests that were played`() {
+        val sb = mapOf(hd to StepBack(1, day, true))
+        val plan = SessionBuilder.build(l4, DayType.SPEED, DayType.SPEED, 112, emptyMap(), emptyMap(), false, false, stepBacks = sb, comebacks = setOf(hd))
+        val start = SessionRunner.start(plan)
+        assertEquals(emptyMap(), SessionRunner.comebackResults(start), "not reached yet")
+        val playing = playTo(start) { it is Step.ComebackTest }
+        assertEquals(emptyMap(), SessionRunner.comebackResults(playing), "stopped during the test: doesn't count")
+        val atRest = SessionRunner.advance(playing)
+        assertEquals(mapOf(hd to false), SessionRunner.comebackResults(atRest), "played, not answered: not passed")
+        assertEquals(mapOf(hd to true), SessionRunner.comebackResults(SessionRunner.answerTest(atRest, true)))
+    }
 }

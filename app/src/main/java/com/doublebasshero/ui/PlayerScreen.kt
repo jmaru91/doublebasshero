@@ -105,7 +105,8 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                         when (step) {
                             is Step.Warmup -> "Warm-up"
                             is Step.Rest -> "Rest"
-                            is Step.BenchmarkTest -> "Benchmark"
+                            is Step.BenchmarkTest -> if (step.exercise != null) "Boss fight" else "Benchmark"
+                            is Step.ComebackTest -> "Comeback test"
                             else -> r.plan.dayType.dayName() + if (r.plan.deload) " · deload" else ""
                         },
                         15.sp, color,
@@ -168,7 +169,8 @@ private fun nextLabel(s: LiveSession): String {
     return when (next) {
         is Step.Work -> "${next.exercise.title} · Set ${next.set}/${next.of}"
         is Step.Warmup -> r.plan.warmup[next.index].title
-        is Step.BenchmarkTest -> "Benchmark"
+        is Step.BenchmarkTest -> next.exercise?.let { "Boss fight · ${it.title}" } ?: "Benchmark"
+        is Step.ComebackTest -> "Comeback test · ${next.exercise.title}"
         else -> ""
     }
 }
@@ -235,7 +237,7 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
     } else {
         val pattern = SessionRunner.pattern(r)
         val bar = if (active) pos!!.second else -1
-        val dayType = if (step is Step.BenchmarkTest) DayType.BENCHMARK else r.plan.dayType
+        val dayType = if (step is Step.BenchmarkTest || step is Step.ComebackTest) DayType.BENCHMARK else r.plan.dayType
         PatternCells(dayType, if (bar >= 0) bar % 4 else -1, 40.dp)
         val kind = if (bar >= 0) pattern[bar % pattern.size] else pattern.first()
         Hud(
@@ -291,8 +293,19 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
     Hud(name, 60.sp, col, italic = true, align = TextAlign.Center)
     Hud(hint + if (s.restCued) " · rest is up" else "", 20.sp, C.muted, align = TextAlign.Center)
 
+    val boss = r.plan.isBenchmark
+    val answer = r.tests[step.ratedExercise]
+    if (step.test) {
+        val bpm = r.plan.benchmarkBpm ?: r.plan.exercises.firstOrNull { it.exercise == step.ratedExercise }?.comebackBpm
+        Card {
+            Text("Clean for all 4 minutes?", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("${step.ratedExercise.title} · $bpm BPM", color = C.muted, fontSize = 13.sp)
+            ChoiceRow(listOf(Triple("Yes, clean", C.hybrid, answer == true), Triple("No, it broke down", C.bad, answer == false)), { c.answerTest(it == 0) })
+            if (boss && answer == false) Body("Boss fight lost: it ends here.", color = C.bad, size = 13.sp)
+        }
+    }
     val set = r.sets[step.ratedExercise]?.lastOrNull()
-    if (set != null) {
+    if (set != null && !step.test) {
         val rating = set.rating
         Card {
             Text("How was that set?  ", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -326,7 +339,16 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
         }
     }
     Body("Go when you're ready · resting ${mmss(s.elapsedMs / 1000)}", color = C.muted, size = 13.sp, align = TextAlign.Center)
-    PrimaryButton(if (step.kind == RestKind.FINAL) "See summary" else "Ready", { c.advance() }, color = C.text)
+    PrimaryButton(
+        when {
+            boss && (step.kind == RestKind.FINAL || answer == false) -> "See result"
+            step.kind == RestKind.FINAL -> "See summary"
+            else -> "Ready"
+        },
+        { c.advance() }, color = C.text,
+        // The boss fight waits for the answer.
+        enabled = !(boss && step.test && answer == null),
+    )
     if (long) Spacer(Modifier.height(4.dp))
 }
 
@@ -340,6 +362,7 @@ private fun CloseDialog(vm: AppViewModel, s: LiveSession, dismiss: () -> Unit) {
         Hud(if (bench) "Stop the test?" else "End this session?", 26.sp)
         Body(
             when {
+                bench && s.runner.plan.exercises.isNotEmpty() -> "The boss fight only counts if you play every exercise for the full 4 minutes."
                 bench -> "The test only counts if you play the full 4 minutes."
                 done > 0 -> "You played $done of ${s.runner.setsTotal} sets. Save them as a partial session (they count toward the week review), or discard them."
                 else -> "You haven't finished a set yet. Nothing to save."
@@ -372,7 +395,21 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
             Body("$minutes min · ${r.setsDone}${if (partial) " of ${r.setsTotal}" else ""} sets · LV ${r.plan.level}", color = C.muted)
         }
         Body("Each exercise's rating is the average of its sets. It feeds next week's review, where the app recommends your new start BPMs.")
+        val comebacks = SessionRunner.comebackResults(r)
         r.plan.exercises.forEach { pe ->
+            comebacks[pe.exercise]?.let { passed ->
+                // Its own level is the one whose cap it had; passing moves it up one.
+                val from = com.doublebasshero.engine.Levels.all.first { it.cap == pe.cap }.number
+                Card(border = if (passed) C.hybrid else C.line) {
+                    Text(pe.exercise.title, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        (if (passed) "Comeback passed · back to LV ${from + 1}" else "Comeback not passed").uppercase(),
+                        style = hud(16.sp, color = if (passed) C.hybrid else C.bad),
+                    )
+                    Body("4:00 at ${pe.comebackBpm} BPM.", color = C.muted, size = 13.sp)
+                }
+                return@forEach
+            }
             val sets = r.sets[pe.exercise] ?: return@forEach
             val rating = com.doublebasshero.engine.Ratings.average(sets.mapNotNull { it.rating })
             Card {
@@ -392,6 +429,7 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
 @Composable
 private fun BenchmarkResult(vm: AppViewModel, s: LiveSession) {
     val bpm = s.runner.plan.benchmarkBpm ?: 0
+    if (s.runner.plan.exercises.isNotEmpty()) return BossResult(vm, s, bpm)
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Label("Benchmark · $bpm BPM")
         Hud("4:00 done", 44.sp)
@@ -399,6 +437,36 @@ private fun BenchmarkResult(vm: AppViewModel, s: LiveSession) {
         Spacer(Modifier.weight(1f))
         PrimaryButton("Yes, clean form", { vm.benchmarkResult(true) }, color = C.hybrid)
         GhostButton("No, it broke down", { vm.benchmarkResult(false) }, Modifier.fillMaxWidth())
+    }
+}
+
+/** The boss fight is over: won only if every exercise was clean (§3.11). */
+@Composable
+private fun BossResult(vm: AppViewModel, s: LiveSession, bpm: Int) {
+    val r = s.runner
+    val won = SessionRunner.bossWon(r)
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Label("Boss fight · $bpm BPM")
+        Hud(if (won) "Boss fight won" else "Boss fight lost", 44.sp, if (won) C.hybrid else C.bad, italic = true)
+        Card {
+            r.plan.exercises.forEach { pe ->
+                val answer = r.tests[pe.exercise]
+                Row {
+                    Text(pe.exercise.title, color = C.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        when (answer) { true -> "CLEAN"; false -> "BROKE DOWN"; null -> "NOT PLAYED" },
+                        style = hud(16.sp, FontWeight.Bold, when (answer) { true -> C.hybrid; false -> C.bad; null -> C.dim }),
+                    )
+                }
+            }
+        }
+        Body(
+            if (won) "Every exercise clean for 4 minutes at $bpm. On to the next level."
+            else "It's all or nothing: the fight locks again until every exercise is back at the cap on Endurance days.",
+            size = 15.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        PrimaryButton("Continue", { vm.benchmarkResult(won) }, color = if (won) C.hybrid else C.text)
     }
 }
 

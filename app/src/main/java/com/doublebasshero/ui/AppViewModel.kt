@@ -18,6 +18,7 @@ import com.doublebasshero.engine.ResumeAction
 import com.doublebasshero.engine.ResumePolicy
 import com.doublebasshero.engine.Retest
 import com.doublebasshero.engine.SessionBuilder
+import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.StartKey
 import com.doublebasshero.engine.WeekPlanner
 import com.doublebasshero.notify.Reminders
@@ -125,6 +126,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ResumeAction.SAVE_PARTIAL -> {
                 if (runner.setsDone == 0) repo.deleteSession(e.id)
                 else repo.saveInProgress(e.copy(status = SessionStatus.PARTIAL, snapshot = null))
+                repo.applyComebacks(SessionRunner.comebackResults(runner), LocalDate.ofEpochDay(e.date))
                 if (runner.setsDone > 0) {
                     repo.setNotice("${e.date.let { LocalDate.ofEpochDay(it).dayOfWeek.name.lowercase().replaceFirstChar { c -> c.uppercase() } }}'s session was interrupted: ${runner.setsDone} of ${runner.setsTotal} sets saved as a partial session.")
                 }
@@ -140,6 +142,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val title = when (step) {
                     is com.doublebasshero.engine.Step.Work -> "${step.exercise.title}, set ${step.set}/${step.of}"
                     is com.doublebasshero.engine.Step.Warmup -> "the warm-up"
+                    is com.doublebasshero.engine.Step.ComebackTest -> "the ${step.exercise.title} comeback test"
                     else -> "a rest"
                 }
                 interrupted.value = Interrupted(e.id, action, java.time.Duration.between(at, now).toMinutes(), title, runner.setsDone)
@@ -163,6 +166,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val runner = decodeRunner(e.snapshot ?: "")
         if (runner == null || runner.setsDone == 0) repo.deleteSession(e.id)
         else repo.saveInProgress(e.copy(status = SessionStatus.PARTIAL, snapshot = null))
+        runner?.let { repo.applyComebacks(SessionRunner.comebackResults(it), LocalDate.ofEpochDay(e.date)) }
         interrupted.value = null
     }
 
@@ -234,13 +238,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return@launch
         }
         val before = Levels.forTrueBpm(profile.value?.trueBpm ?: bpm).number
-        repo.benchmarkResult(s.date, passed, bpm, plan.slot, s.startedAt)
+        repo.benchmarkResult(s.date, passed, bpm, plan.slot, s.startedAt, s.runner.tests)
         Reminders.reschedule(ctx)
         if (passed) {
             screen.value = Screen.LevelUp(before, Levels.forTrueBpm(bpm).number)
         } else {
             screen.value = Screen.Levels
-            flash.value = "Benchmark not passed. It locks again until every exercise is back at the cap on Endurance days."
+            flash.value = "Boss fight lost. It locks again until every exercise is back at the cap on Endurance days."
         }
     }
 

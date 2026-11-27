@@ -304,6 +304,13 @@ object SessionRunner {
         return state.copy(tests = state.tests + (step.ratedExercise to passed))
     }
 
+    /**
+     * Comeback tests already played (the 4:00 is over), with their answer; unanswered → not passed.
+     * A test stopped midway, or not reached yet, doesn't count.
+     */
+    fun comebackResults(state: RunnerState): Map<Exercise, Boolean> =
+        state.steps.take(state.index).filterIsInstance<Step.ComebackTest>().associate { it.exercise to (state.tests[it.exercise] == true) }
+
     /** Every exercise of the boss fight answered clean. */
     fun bossWon(state: RunnerState): Boolean =
         state.plan.isBenchmark && state.plan.exercises.isNotEmpty() && state.plan.exercises.all { state.tests[it.exercise] == true }

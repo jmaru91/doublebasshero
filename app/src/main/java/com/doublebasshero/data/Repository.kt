@@ -46,6 +46,9 @@ fun decodeSets(s: String): Map<Exercise, List<SetResult>> = runCatching { json.d
 fun encodeRunner(r: RunnerState): String = json.encodeToString(RunnerState.serializer(), r)
 fun decodeRunner(s: String): RunnerState? = runCatching { json.decodeFromString(RunnerState.serializer(), s) }.getOrNull()
 
+/** Comeback test results on a session row: "FLOOR_HEEL_DOWN:1" passed, ":0" not passed. */
+fun encodeComebacks(results: Map<Exercise, Boolean>): String = results.entries.joinToString(",") { (ex, ok) -> "${ex.name}:${if (ok) 1 else 0}" }
+
 fun LocalDate.epoch(): Long = toEpochDay()
 fun day(epoch: Long): LocalDate = LocalDate.ofEpochDay(epoch)
 

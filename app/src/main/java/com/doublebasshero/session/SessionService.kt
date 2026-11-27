@@ -133,7 +133,7 @@ class SessionService : LifecycleService() {
     private fun describe(): String {
         val s = session.state.value ?: return ""
         val sec = s.elapsedMs / 1000
-        return "${s.runner.index}|${s.paused}|${s.countingIn}|$sec|${SessionRunner.pendingRating(s.runner)}|${SessionRunner.nextBpm(s.runner)}|${s.restCued}"
+        return "${s.runner.index}|${s.paused}|${s.countingIn}|$sec|${SessionRunner.pendingRating(s.runner)}|${SessionRunner.nextBpm(s.runner)}|${s.restCued}|${s.runner.tests}"
     }
 
     private fun build(): Notification {
@@ -161,7 +161,17 @@ class SessionService : LifecycleService() {
                     RestKind.FINAL -> "Done!"
                 }
                 val resting = "resting ${s.elapsedMs / 60000}:${"%02d".format((s.elapsedMs / 1000) % 60)}" + if (s.restCued) " · rest is up" else ""
-                if (rated == null) {
+                val answer = r.tests[step.ratedExercise]
+                if (step.test && answer == null) {
+                    b.setContentTitle("Clean for all 4 minutes?")
+                    b.setContentText("${step.ratedExercise.title} · $resting")
+                    b.addAction(0, "Yes, clean", action(ACTION_CLEAN))
+                    b.addAction(0, "No", action(ACTION_BROKEN))
+                } else if (step.test) {
+                    b.setContentTitle(if (answer == true) "Clean · next: ${nextTitle(r)}" else "Not clean · next: ${nextTitle(r)}")
+                    b.setContentText(resting)
+                    b.addAction(0, "Ready", action(ACTION_READY))
+                } else if (rated == null) {
                     val set = r.sets[step.ratedExercise]?.lastOrNull()
                     b.setContentTitle("$restName · rate your set")
                     b.setContentText("${step.ratedExercise.title} · ${set?.bpm ?: ""} BPM · $resting")
@@ -187,7 +197,8 @@ class SessionService : LifecycleService() {
                 val title = when (step) {
                     is Step.Warmup -> "Warm-up · ${r.plan.warmup[step.index].title}"
                     is Step.Work -> "${step.exercise.title} · Set ${step.set}/${step.of}"
-                    is Step.BenchmarkTest -> "Benchmark · 4:00"
+                    is Step.BenchmarkTest -> step.exercise?.let { "Boss fight · ${it.title} · 4:00" } ?: "Benchmark · 4:00"
+                    is Step.ComebackTest -> "Comeback test · ${step.exercise.title} · 4:00"
                     else -> ""
                 }
                 val left = s.stepSeconds - s.elapsedMs / 1000
@@ -212,7 +223,8 @@ class SessionService : LifecycleService() {
             when (it) {
                 is Step.Work -> it.exercise.title
                 is Step.Warmup -> r.plan.warmup[it.index].title
-                is Step.BenchmarkTest -> "Benchmark"
+                is Step.BenchmarkTest -> it.exercise?.let { ex -> "Boss fight · ${ex.title}" } ?: "Benchmark"
+                is Step.ComebackTest -> "Comeback test · ${it.exercise.title}"
                 else -> ""
             }
         } ?: "summary"

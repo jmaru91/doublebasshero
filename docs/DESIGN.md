@@ -1,6 +1,6 @@
 # Double Bass Hero — Design Document
 
-> Status: **v0.10** (v0.9 implemented, see [PLAN.md](PLAN.md); §3.11 boss fight and §3.11c step back are designed, not yet built). This is a living document: refine it until the rules are settled, then implement.
+> Status: **v0.10** (implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
 > Open questions, when there are any, are listed in §9.
 > Clickable prototype: https://claude.ai/artifact/9gFGxDwm85pVo62A7tDXSv
 

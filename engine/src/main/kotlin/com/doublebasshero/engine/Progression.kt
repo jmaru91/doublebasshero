@@ -55,9 +55,19 @@ object StartBpms {
     }
 
     /** Works for any exercise, including the floor ones played in no-pedals mode at levels 6–10. */
-    fun get(map: Map<StartKey, Int>, level: Level, trueBpm: Int, exercise: Exercise, dayType: DayType): Int {
+    /** [cap]: the exercise's own cap when it is stepped back (§3.11c). */
+    fun get(map: Map<StartKey, Int>, level: Level, trueBpm: Int, exercise: Exercise, dayType: DayType, cap: Int = level.cap): Int {
         val type = if (dayType in DayType.PROGRESSING) dayType else DayType.ENDURANCE
-        return (map[StartKey(exercise, type)] ?: default(level, trueBpm)).coerceAtMost(level.cap)
+        return (map[StartKey(exercise, type)] ?: default(level, trueBpm)).coerceAtMost(cap)
+    }
+
+    /**
+     * Whether [result] (from a session on [date]) counts for [ex]'s cap and review. A stepped-back
+     * exercise counts only what was played on or after the step back, at or below its own cap.
+     */
+    fun counts(level: Level, ex: Exercise, stepBacks: Map<Exercise, StepBack>, date: LocalDate, result: ExerciseResult): Boolean {
+        val sb = stepBacks[ex] ?: return true
+        return date >= sb.since && result.topBpm <= StepBacks.cap(level, ex, stepBacks)
     }
 }
 
@@ -87,15 +97,23 @@ object WeeklyReview {
      * all Clean with the double ramp step in most sessions → the double step; all Clean → the Clean step.
      * Steps by day type (§3.7): Endurance −2/0/+2/+4, Hybrid −3/0/+3/+6, Speed −4/0/+4/+8.
      */
-    fun recommend(level: Level, trueBpm: Int, startBpms: Map<StartKey, Int>, week: List<SessionResult>): List<Recommendation> =
+    fun recommend(
+        level: Level,
+        trueBpm: Int,
+        startBpms: Map<StartKey, Int>,
+        week: List<SessionResult>,
+        stepBacks: Map<Exercise, StepBack> = emptyMap(),
+    ): List<Recommendation> =
         DayType.PROGRESSING.flatMap { type ->
             val steps = Ramp.of(type)
             val sessions = week.filter { it.dayType == type && !it.deload && it.level == level.number }.sortedBy { it.date }
             // The level's exercises plus any floor exercise played in no-pedals mode.
             val exercises = (level.exercises + sessions.flatMap { s -> s.exercises.map { it.exercise } }).distinct().sortedBy { it.ordinal }
             exercises.map { ex ->
-                val from = StartBpms.get(startBpms, level, trueBpm, ex, type)
-                val results = sessions.mapNotNull { s -> s.of(ex)?.takeIf { it.sets.isNotEmpty() }?.let { s to it } }
+                val from = StartBpms.get(startBpms, level, trueBpm, ex, type, StepBacks.cap(level, ex, stepBacks))
+                val results = sessions.mapNotNull { s ->
+                    s.of(ex)?.takeIf { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) }?.let { s to it }
+                }
                 if (results.isEmpty()) return@map Recommendation(ex, type, from, 0, ReviewReason.NoSession)
                 val broken = results.firstOrNull { it.second.rating == FormRating.BROKEN }
                 val shaky = results.firstOrNull { it.second.rating == FormRating.SHAKY }
@@ -118,11 +136,19 @@ object WeeklyReview {
         recommendations: List<Recommendation>,
         cap: Int,
         chosen: Map<StartKey, Int> = emptyMap(),
+    ): Map<StartKey, Int> = apply(startBpms, recommendations, { cap }, chosen)
+
+    /** Same, with each exercise's own cap. */
+    fun apply(
+        startBpms: Map<StartKey, Int>,
+        recommendations: List<Recommendation>,
+        cap: (Exercise) -> Int,
+        chosen: Map<StartKey, Int> = emptyMap(),
     ): Map<StartKey, Int> {
         val out = startBpms.toMutableMap()
         for (r in recommendations) {
             val key = StartKey(r.exercise, r.dayType)
-            out[key] = r.to(cap, chosen[key] ?: r.delta).coerceAtLeast(30)
+            out[key] = r.to(cap(r.exercise), chosen[key] ?: r.delta).coerceAtLeast(30)
         }
         return out
     }
@@ -133,36 +159,48 @@ object CapRules {
      * Top BPM of [ex] in the latest session of [type] at this level in which it was
      * actually played (partial and no-pedals sessions don't hide earlier results).
      */
-    fun latestTop(level: Level, type: DayType, ex: Exercise, history: List<SessionResult>): Int? =
+    fun latestTop(
+        level: Level,
+        type: DayType,
+        ex: Exercise,
+        history: List<SessionResult>,
+        stepBacks: Map<Exercise, StepBack> = emptyMap(),
+    ): Int? =
         history.filter { it.dayType == type && it.level == level.number && !it.deload }
-            .filter { s -> s.of(ex)?.sets?.isNotEmpty() == true }
+            .filter { s -> s.of(ex)?.let { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) } == true }
             .maxByOrNull { it.date }?.of(ex)?.topBpm
 
     /**
      * A Speed or Hybrid day turns into an Endurance day once every exercise of the
      * level reached the cap on that day type.
      */
-    fun converts(level: Level, type: DayType, history: List<SessionResult>): Boolean {
+    fun converts(level: Level, type: DayType, history: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()): Boolean {
         if (type != DayType.SPEED && type != DayType.HYBRID) return false
-        return atCap(level, type, history).size == level.exercises.size
+        return atCap(level, type, history, stepBacks).size == level.exercises.size
     }
 
-    /** The level's exercises at the cap on [type], each judged on its latest session. */
-    fun atCap(level: Level, type: DayType, history: List<SessionResult>): Set<Exercise> =
-        level.exercises.filter { (latestTop(level, type, it, history) ?: 0) >= level.cap }.toSet()
+    /** The level's exercises at their cap on [type], each judged on its latest session. */
+    fun atCap(level: Level, type: DayType, history: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()): Set<Exercise> =
+        level.exercises.filter { (latestTop(level, type, it, history, stepBacks) ?: 0) >= StepBacks.cap(level, it, stepBacks) }.toSet()
 
     /**
      * The benchmark unlocks when, in one week's Endurance sessions, every exercise
      * reached the cap and was rated Clean every time it was played.
      */
-    fun benchmarkUnlocked(level: Level, week: List<SessionResult>): Boolean {
-        if (level.isTop) return false
-        val endurance = week.filter { it.dayType == DayType.ENDURANCE && it.level == level.number && !it.deload }
-        if (endurance.isEmpty()) return false
-        return level.exercises.all { ex ->
-            val played = endurance.mapNotNull { it.of(ex)?.takeIf { r -> r.sets.isNotEmpty() } }
-            played.isNotEmpty() && played.any { it.topBpm >= level.cap } && played.all { it.rating == FormRating.CLEAN }
-        }
+    fun benchmarkUnlocked(level: Level, week: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()): Boolean {
+        if (level.isTop || stepBacks.isNotEmpty()) return false
+        return level.exercises.all { ex -> clearedOnEndurance(level, ex, emptyMap(), week) }
+    }
+
+    /** A stepped-back exercise earns its comeback test with the benchmark rule, on its own cap. */
+    fun comebackUnlocked(level: Level, ex: Exercise, stepBacks: Map<Exercise, StepBack>, week: List<SessionResult>): Boolean =
+        ex in stepBacks && clearedOnEndurance(level, ex, stepBacks, week)
+
+    /** In the week's Endurance sessions [ex] reached its cap and was rated Clean every time it was played. */
+    private fun clearedOnEndurance(level: Level, ex: Exercise, stepBacks: Map<Exercise, StepBack>, week: List<SessionResult>): Boolean {
+        val played = week.filter { it.dayType == DayType.ENDURANCE && it.level == level.number && !it.deload }
+            .mapNotNull { s -> s.of(ex)?.takeIf { r -> r.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, r) } }
+        return played.isNotEmpty() && played.any { it.topBpm >= StepBacks.cap(level, ex, stepBacks) } && played.all { it.rating == FormRating.CLEAN }
     }
 }
 

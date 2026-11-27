@@ -1,10 +1,13 @@
 package com.doublebasshero.engine
 
+import com.doublebasshero.engine.FormRating.CLEAN
+import com.doublebasshero.engine.FormRating.SHAKY
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class StepBackTest {
     private val l4 = Levels.byNumber(4)
@@ -47,5 +50,55 @@ class StepBackTest {
         assertEquals(sb, StepBacks.decode(StepBacks.encode(sb)))
         assertEquals(emptyMap(), StepBacks.decode(""))
         assertEquals(emptyMap(), StepBacks.decode("NOT_AN_EXERCISE:1:20784:0"))
+    }
+
+    private fun session(date: LocalDate, type: DayType, sets: (Exercise) -> List<SetResult>) =
+        SessionResult(date, type, 4, false, false, l4.exercises.map { ExerciseResult(it, sets(it)) })
+
+    private fun clean(vararg bpm: Int, delta: Int = 2) = bpm.mapIndexed { i, b -> SetResult(b, CLEAN, if (i < bpm.size - 1) delta else null) }
+
+    @Test fun `stepped-back exercise is at its own cap, older results ignored`() {
+        val sb = mapOf(hd to StepBack(1, day))
+        val before = session(day.minusDays(2), DayType.SPEED) { clean(105, 110, 119) }
+        val sameDay = session(day, DayType.HYBRID) { if (it == hd) clean(101, 104, 105) else clean(113, 116, 119) }
+        val after = session(day.plusDays(1), DayType.SPEED) { if (it == hd) clean(91, 95, 99) else clean(111, 115, 119) }
+        assertEquals(l4.exercises.toSet() - hd, CapRules.atCap(l4, DayType.SPEED, listOf(before), sb), "105–119 before the step back don't count")
+        assertFalse(CapRules.converts(l4, DayType.HYBRID, listOf(sameDay), sb), "105 on the same day is above 99: doesn't count")
+        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(before, after), sb))
+        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(before)), "without step backs: unchanged")
+    }
+
+    @Test fun `comeback unlocks on its own cap, benchmark stays locked`() {
+        val sb = mapOf(hd to StepBack(1, day))
+        val week = listOf(2, 4, 5).map { d -> session(day.plusDays(d.toLong()), DayType.ENDURANCE) { if (it == hd) clean(95, 97, 99) else clean(115, 117, 119) } }
+        assertTrue(CapRules.comebackUnlocked(l4, hd, sb, week))
+        assertFalse(CapRules.comebackUnlocked(l4, Exercise.FLOOR_HIP, sb, week), "not stepped back")
+        assertFalse(CapRules.benchmarkUnlocked(l4, week, sb))
+        val shaky = week.dropLast(1) + session(day.plusDays(5), DayType.ENDURANCE) {
+            if (it == hd) listOf(SetResult(95, CLEAN, 2), SetResult(97, SHAKY, 0), SetResult(97, SHAKY)) else clean(115, 117, 119)
+        }
+        assertFalse(CapRules.comebackUnlocked(l4, hd, sb, shaky))
+        val older = week.map { it.copy(date = day.minusDays(1)) }
+        assertFalse(CapRules.comebackUnlocked(l4, hd, sb, older), "before the step back")
+    }
+
+    @Test fun `week review caps a stepped-back exercise at its own cap`() {
+        val sb = mapOf(hd to StepBack(1, day))
+        val starts = mapOf(StartKey(hd, DayType.SPEED) to 97)
+        val week = listOf(session(day.plusDays(1), DayType.SPEED) { clean(97, 99, 99, delta = 8) })
+        val recs = WeeklyReview.recommend(l4, 112, starts, week, sb)
+        val applied = WeeklyReview.apply(starts, recs, { StepBacks.cap(l4, it, sb) })
+        assertEquals(99, applied[StartKey(hd, DayType.SPEED)])
+        assertEquals(119, applied[StartKey(Exercise.FLOOR_HIP, DayType.SPEED)])
+        assertEquals(99, StartBpms.get(mapOf(StartKey(hd, DayType.SPEED) to 105), l4, 112, hd, DayType.SPEED, cap = 99))
+    }
+
+    @Test fun `week review ignores results from before the step back`() {
+        val sb = mapOf(hd to StepBack(1, day))
+        val starts = mapOf(StartKey(hd, DayType.SPEED) to 80)
+        val week = listOf(session(day.minusDays(1), DayType.SPEED) { listOf(SetResult(105, FormRating.BROKEN)) })
+        val rec = WeeklyReview.recommend(l4, 112, starts, week, sb).first { it.exercise == hd && it.dayType == DayType.SPEED }
+        assertEquals(ReviewReason.NoSession, rec.reason)
+        assertEquals(80, rec.from)
     }
 }

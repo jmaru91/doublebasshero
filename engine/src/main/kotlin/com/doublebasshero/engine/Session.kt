@@ -13,6 +13,10 @@ data class PlannedExercise(
      * so the last set still lands where the normal ramp would arrive.
      */
     val raisedStart: Boolean = false,
+    /** Its own cap (a stepped-back exercise, §3.11c); 0 = the level's cap (older snapshots). */
+    val cap: Int = 0,
+    /** A comeback test replaces its sets today: 4:00 at this BPM. */
+    val comebackBpm: Int? = null,
 )
 
 @Serializable
@@ -42,6 +46,9 @@ data class SessionPlan(
     fun warmupBpm(index: Int): Int = if (trueBpm > 0) Warmup.bpm(trueBpm, index) else warmupBpm
 
     val cap: Int get() = Levels.byNumber(level).cap
+
+    /** [ex]'s own cap: lower when it is stepped back. */
+    fun capOf(ex: Exercise): Int = exercises.firstOrNull { it.exercise == ex }?.cap?.takeIf { it > 0 } ?: cap
     val setDurationSec: Int get() = Levels.byNumber(level).setDurationSec
     val isBenchmark: Boolean get() = dayType == DayType.BENCHMARK
 }
@@ -64,11 +71,16 @@ object SessionBuilder {
         weakFoot: Foot? = null,
         soloLeg: Int = 1,
         atCap: Set<Exercise> = emptySet(),
+        stepBacks: Map<Exercise, StepBack> = emptyMap(),
+        comebacks: Set<Exercise> = emptySet(),
     ): SessionPlan {
         require(dayType in DayType.PROGRESSING)
         val base = if (noPedals) NoPedals.baseSets(level) else level.exercises.associateWith { level.setsPerExercise }
+        fun capOf(ex: Exercise) = StepBacks.cap(level, ex, stepBacks)
+        fun startOf(ex: Exercise) = StartBpms.get(startBpms, level, trueBpm, ex, dayType, capOf(ex))
         // At the cap on this day type (by its latest result, or already starting there): no extra sets.
-        val capped = atCap + base.keys.filter { StartBpms.get(startBpms, level, trueBpm, it, dayType) >= level.cap }
+        // A comeback test replaces the exercise's sets today, so it isn't the weak spot either.
+        val capped = atCap + comebacks + base.keys.filter { startOf(it) >= capOf(it) }
         val (sets, weak) = if (prioritizeWeak) WeaknessBalancer.balance(base, recentRatings, capped) else base to null
         return SessionPlan(
             level = level.number,
@@ -83,22 +95,27 @@ object SessionBuilder {
             soloLeg = soloLeg,
             exercises = base.keys.map { ex ->
                 val n = sets.getValue(ex)
-                val start = StartBpms.get(startBpms, level, trueBpm, ex, dayType)
+                val start = startOf(ex)
                 // A strong exercise that gave sets away must still be challenging: start higher so the
                 // last set lands where the normal ramp would arrive, and the result is recorded at that speed.
                 val missing = if (deload) 0 else (base.getValue(ex) - n).coerceAtLeast(0)
                 PlannedExercise(
                     exercise = ex,
                     sets = if (deload) (n + 1) / 2 else n,
-                    startBpm = (start + Ramp.of(dayType).clean * missing).coerceAtMost(level.cap),
+                    startBpm = (start + Ramp.of(dayType).clean * missing).coerceAtMost(capOf(ex)),
                     weak = ex == weak,
                     raisedStart = missing > 0,
+                    cap = capOf(ex),
+                    comebackBpm = if (ex in comebacks) StepBacks.comebackBpm(level, ex, stepBacks) else null,
                 )
             },
         )
     }
 
-    /** Warm-up (unless it's the placement test), then 4:00 at [bpm]. */
+    /**
+     * Placement: 4:00 at [bpm] on Pedal Normal. Otherwise the boss fight (§3.11): warm-up, then
+     * every exercise of the level for 4:00 at [bpm], all clean to level up.
+     */
     fun benchmark(
         level: Level,
         bpm: Int,
@@ -114,7 +131,7 @@ object SessionBuilder {
         deload = false,
         warmupBpm = Warmup.bpm(trueBpm, 0),
         withWarmup = !placement,
-        exercises = emptyList(),
+        exercises = if (placement) emptyList() else level.exercises.map { PlannedExercise(it, sets = 1, startBpm = bpm) },
         benchmarkBpm = bpm,
         trueBpm = trueBpm,
         weakFoot = weakFoot,
@@ -126,7 +143,7 @@ object SessionBuilder {
 
     /** Highest BPM the default ramp (the day type's Clean step) reaches for an exercise. */
     fun projectedTop(plan: SessionPlan, ex: PlannedExercise): Int =
-        if (plan.deload) ex.startBpm else (ex.startBpm + Ramp.of(plan.dayType).clean * (ex.sets - 1)).coerceAtMost(plan.cap)
+        if (plan.deload) ex.startBpm else (ex.startBpm + Ramp.of(plan.dayType).clean * (ex.sets - 1)).coerceAtMost(plan.capOf(ex.exercise))
 }
 
 @Serializable
@@ -140,12 +157,20 @@ sealed class Step {
     @Serializable
     data class Work(val exercise: Exercise, val set: Int, val of: Int, val exerciseIndex: Int, val exerciseCount: Int) : Step()
 
-    /** Rest after a set: rate it; between sets of one exercise, also choose the next BPM. */
+    /**
+     * Rest after a set: rate it; between sets of one exercise, also choose the next BPM.
+     * [test]: after a 4:00 test, answer "clean for all 4 minutes?" instead of rating.
+     */
     @Serializable
-    data class Rest(val kind: RestKind, val ratedExercise: Exercise, val nextSetOf: Exercise?) : Step()
+    data class Rest(val kind: RestKind, val ratedExercise: Exercise, val nextSetOf: Exercise?, val test: Boolean = false) : Step()
 
+    /** 4:00 of non-stop 16ths. [exercise] is null for the placement test (Pedal Normal). */
     @Serializable
-    data class BenchmarkTest(val bpm: Int) : Step()
+    data class BenchmarkTest(val bpm: Int, val exercise: Exercise? = null, val index: Int = 1, val count: Int = 1) : Step()
+
+    /** A stepped-back exercise's 4:00 test, in place of its sets (§3.11c). */
+    @Serializable
+    data class ComebackTest(val exercise: Exercise, val bpm: Int, val exerciseIndex: Int, val exerciseCount: Int) : Step()
 }
 
 /** Everything needed to resume a session after the app was killed: saved after every step. */
@@ -157,6 +182,8 @@ data class RunnerState(
     val bpm: Map<Exercise, Int>,
     val nextBpm: Map<Exercise, Int>,
     val sets: Map<Exercise, List<SetResult>>,
+    /** Answers to the 4:00 tests (boss fight, comeback): clean for all 4 minutes? */
+    val tests: Map<Exercise, Boolean> = emptyMap(),
 ) {
     val step: Step? get() = steps.getOrNull(index)
     val finished: Boolean get() = index >= steps.size
@@ -168,12 +195,22 @@ object SessionRunner {
     fun steps(plan: SessionPlan): List<Step> {
         val out = mutableListOf<Step>()
         if (plan.withWarmup) plan.warmup.indices.forEach { out += Step.Warmup(it) }
+        val n = plan.exercises.size
+        fun testRest(i: Int, ex: Exercise) = Step.Rest(if (i < n - 1) RestKind.SWITCH_EXERCISE else RestKind.FINAL, ex, null, test = true)
         if (plan.isBenchmark) {
-            out += Step.BenchmarkTest(plan.benchmarkBpm!!)
+            if (n == 0) out += Step.BenchmarkTest(plan.benchmarkBpm!!)
+            plan.exercises.forEachIndexed { i, ex ->
+                out += Step.BenchmarkTest(plan.benchmarkBpm!!, ex.exercise, i + 1, n)
+                out += testRest(i, ex.exercise)
+            }
             return out
         }
-        val n = plan.exercises.size
         plan.exercises.forEachIndexed { i, ex ->
+            if (ex.comebackBpm != null) {
+                out += Step.ComebackTest(ex.exercise, ex.comebackBpm, i + 1, n)
+                out += testRest(i, ex.exercise)
+                return@forEachIndexed
+            }
             for (s in 1..ex.sets) {
                 out += Step.Work(ex.exercise, s, ex.sets, i + 1, n)
                 out += when {
@@ -209,7 +246,7 @@ object SessionRunner {
     fun hintSeconds(plan: SessionPlan, step: Step): Int = when (step) {
         is Step.Warmup -> ((stepMillis(plan, step) + 999) / 1000).toInt()
         is Step.Work -> plan.setDurationSec
-        is Step.BenchmarkTest -> Benchmark.DURATION_SEC
+        is Step.BenchmarkTest, is Step.ComebackTest -> Benchmark.DURATION_SEC
         is Step.Rest -> when (step.kind) {
             RestKind.SHORT -> Rests.SHORT_SEC
             RestKind.LONG, RestKind.SWITCH_EXERCISE -> Rests.LONG_SEC
@@ -225,13 +262,14 @@ object SessionRunner {
         is Step.Warmup -> state.plan.warmupBpm(step.index)
         is Step.Work -> state.bpm.getValue(step.exercise)
         is Step.BenchmarkTest -> step.bpm
+        is Step.ComebackTest -> step.bpm
         else -> 0
     }
 
     fun pattern(state: RunnerState, step: Step? = state.step): List<BarKind> = when (step) {
         is Step.Warmup -> state.plan.warmup[step.index].bars.map { BarKind.EIGHTHS }
         is Step.Work -> Patterns.forDay(state.plan.dayType)
-        is Step.BenchmarkTest -> Patterns.forDay(DayType.BENCHMARK)
+        is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.forDay(DayType.BENCHMARK)
         else -> emptyList()
     }
 
@@ -254,8 +292,21 @@ object SessionRunner {
             }
             else -> Unit
         }
-        return state.copy(index = state.index + 1, sets = sets, bpm = bpm, nextBpm = next)
+        // Boss fight: all or nothing, so it ends at the first exercise not answered clean.
+        val lost = step is Step.Rest && step.test && state.plan.isBenchmark && state.tests[step.ratedExercise] != true
+        return state.copy(index = if (lost) state.steps.size else state.index + 1, sets = sets, bpm = bpm, nextBpm = next)
     }
+
+    /** "Clean for all 4 minutes?" on the rest after a 4:00 test. */
+    fun answerTest(state: RunnerState, passed: Boolean): RunnerState {
+        val step = state.step as? Step.Rest ?: return state
+        if (!step.test) return state
+        return state.copy(tests = state.tests + (step.ratedExercise to passed))
+    }
+
+    /** Every exercise of the boss fight answered clean. */
+    fun bossWon(state: RunnerState): Boolean =
+        state.plan.isBenchmark && state.plan.exercises.isNotEmpty() && state.plan.exercises.all { state.tests[it.exercise] == true }
 
     /** Rates the set just played; on a between-sets rest the rating sets the next BPM. */
     fun rate(state: RunnerState, rating: FormRating): RunnerState {
@@ -281,7 +332,7 @@ object SessionRunner {
             rating == FormRating.BROKEN -> steps.broken
             else -> 0
         }
-        return (state.bpm.getValue(ex) + step).coerceIn(30, state.plan.cap)
+        return (state.bpm.getValue(ex) + step).coerceIn(30, state.plan.capOf(ex))
     }
 
     fun nextBpm(state: RunnerState): Int? {

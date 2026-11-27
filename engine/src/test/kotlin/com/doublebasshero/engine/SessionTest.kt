@@ -237,11 +237,11 @@ class SessionTest {
         assertIs<Step.Warmup>(r.steps[r.index + 1], "then the re-warm-up, before set 2")
     }
 
-    @Test fun `benchmark session is warm-up plus 4 minutes`() {
+    @Test fun `boss fight is warm-up plus 4 minutes per exercise`() {
         val p = SessionBuilder.benchmark(l4, 120, 112, placement = false)
         val steps = SessionRunner.steps(p)
-        assertEquals(5, steps.size)
-        assertEquals(Step.BenchmarkTest(120), steps.last())
+        assertEquals(4 + 4 * 2, steps.size, "warm-up, then a 4:00 test and its rest per exercise")
+        assertEquals(Step.BenchmarkTest(120, Exercise.PEDAL_NORMAL, 4, 4), steps[steps.size - 2])
         assertEquals(1, SessionRunner.steps(SessionBuilder.benchmark(l4, 112, 112, placement = true)).size)
     }
 

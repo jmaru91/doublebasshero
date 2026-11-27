@@ -101,7 +101,7 @@ class TrainingCalendar(
         val saved = byDate[date]
         var type = saved?.result?.dayType ?: planned.type
         var converted = false
-        if (saved == null && date >= today && CapRules.converts(level, planned.type, history)) {
+        if (saved == null && date >= today && CapRules.converts(level, planned.type, history, profile.stepBacks)) {
             type = DayType.ENDURANCE
             converted = true
         }
@@ -125,12 +125,26 @@ class TrainingCalendar(
      */
     val benchmarkDay: LocalDate? by lazy {
         if (!profile.benchmarkUnlocked || level.isTop) return@lazy null
+        nextFreshDay { !it.noPedals }
+    }
+
+    /**
+     * A stepped-back exercise's comeback test (§3.11c), once unlocked: the first fresh day,
+     * and not on a no-pedals day if the exercise needs pedals.
+     */
+    fun comebackDay(ex: Exercise): LocalDate? {
+        if (profile.stepBacks[ex]?.comebackUnlocked != true) return null
+        return nextFreshDay { info -> (!info.noPedals || ex in NoPedals.exercises(level)) && info.date != benchmarkDay }
+    }
+
+    fun comebacksOn(date: LocalDate): Set<Exercise> = profile.stepBacks.keys.filter { comebackDay(it) == date }.toSet()
+
+    /** The first training day after a rest day, not in a deload week, within four weeks. */
+    private fun nextFreshDay(also: (DayInfo) -> Boolean): LocalDate? =
         (0L until 28L).map { today.plusDays(it) }.firstOrNull { d ->
             val info = rawDay(d)
-            val prev = rawDay(d.minusDays(1))
-            info.canStart && !info.deload && !info.noPedals && !prev.type.isTraining
+            info.canStart && !info.deload && !rawDay(d.minusDays(1)).type.isTraining && also(info)
         }
-    }
 
     fun day(date: LocalDate): DayInfo {
         val raw = rawDay(date)
@@ -156,10 +170,11 @@ class TrainingCalendar(
      * (pedals, no deload), and the weak spot if any. Null when [type] has turned into Endurance.
      */
     fun balancedSets(type: DayType, startBpms: Map<StartKey, Int>): Pair<Map<Exercise, Int>, Exercise?>? {
-        if (CapRules.converts(level, type, history)) return null
+        if (CapRules.converts(level, type, history, profile.stepBacks)) return null
         val plan = SessionBuilder.build(
             level, type, type, profile.trueBpm, startBpms, recentRatings(), prioritizeWeak = true, deload = false,
-            atCap = CapRules.atCap(level, type, history),
+            atCap = CapRules.atCap(level, type, history, profile.stepBacks),
+            stepBacks = profile.stepBacks,
         )
         return plan.exercises.associate { it.exercise to it.sets } to plan.exercises.firstOrNull { it.weak }?.exercise
     }
@@ -177,7 +192,9 @@ class TrainingCalendar(
                 noPedals = info.noPedals,
                 weakFoot = profile.weakFoot,
                 soloLeg = soloLeg,
-                atCap = CapRules.atCap(level, info.type, history),
+                atCap = CapRules.atCap(level, info.type, history, profile.stepBacks),
+                stepBacks = profile.stepBacks,
+                comebacks = if (info.deload) emptySet() else comebacksOn(date),
             )
             else -> null
         }

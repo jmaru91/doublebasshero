@@ -96,4 +96,49 @@ class CalendarTest {
         val done = NotificationPlanner.plan(day.copy(sessionDone = true, weekReviewPending = false, deloadStarts = false), prefs)
         assertTrue(done.isEmpty())
     }
+
+    private val hd = Exercise.FLOOR_HEEL_DOWN
+    private val stepped = LocalDate.of(2026, 10, 12)
+
+    @Test fun `comeback test on the next fresh day`() {
+        val sb = mapOf(hd to StepBack(1, stepped, true))
+        val c = cal(p = profile.copy(stepBacks = sb))
+        val day = c.comebackDay(hd)
+        assertEquals(LocalDate.of(2026, 10, 23), day, "Friday, after the Thursday rest")
+        assertEquals(setOf(hd), c.comebacksOn(day!!))
+        assertEquals(emptySet(), c.comebacksOn(today))
+        val steps = SessionRunner.steps(c.buildSession(day, emptyMap())!!)
+        assertEquals(Step.ComebackTest(hd, 100, 3, 4), steps.filterIsInstance<Step.ComebackTest>().single())
+        assertTrue(SessionRunner.steps(c.buildSession(today, emptyMap())!!).none { it is Step.ComebackTest })
+        assertNull(cal(p = profile.copy(stepBacks = sb.mapValues { it.value.copy(comebackUnlocked = false) })).comebackDay(hd))
+        assertNull(cal().comebackDay(hd), "not stepped back")
+    }
+
+    @Test fun `pedal comeback waits for pedals, floor comeback doesn't`() {
+        val p = profile.copy(
+            noPedals = true,
+            stepBacks = mapOf(Exercise.PEDAL_NORMAL to StepBack(1, stepped, true), hd to StepBack(1, stepped, true)),
+        )
+        val c = cal(p = p)
+        assertNull(c.comebackDay(Exercise.PEDAL_NORMAL))
+        assertEquals(LocalDate.of(2026, 10, 23), c.comebackDay(hd))
+    }
+
+    @Test fun `Speed converts when every exercise is at its own cap`() {
+        val monday = LocalDate.of(2026, 10, 19)
+        val speed = SavedSession(
+            slot = DayType.SPEED,
+            result = SessionResult(monday, DayType.SPEED, 4, false, false, l4.exercises.map {
+                val top = if (it == hd) 99 else 119
+                ExerciseResult(it, listOf(SetResult(top - 4, FormRating.CLEAN, 4), SetResult(top, FormRating.CLEAN)))
+            }),
+        )
+        val sessions = listOf(speed, saved(LocalDate.of(2026, 10, 20), DayType.HYBRID))
+        val c = cal(sessions = sessions, p = profile.copy(stepBacks = mapOf(hd to StepBack(1, stepped))))
+        assertEquals(DayType.ENDURANCE, c.day(LocalDate.of(2026, 10, 26)).type)
+        assertEquals(DayType.SPEED, cal(sessions = sessions).day(LocalDate.of(2026, 10, 26)).type, "99 isn't the cap without the step back")
+        val plan = c.buildSession(today, emptyMap())!!
+        assertEquals(99, plan.capOf(hd))
+        assertEquals(99, plan.exercises.first { it.exercise == hd }.startBpm)
+    }
 }

@@ -25,6 +25,8 @@ data class Profile(
     val noPedalsUntil: LocalDate? = null,
     /** The weaker foot gets an extra Solo Leg pass in the warm-up. */
     val weakFoot: Foot? = null,
+    /** Exercises moved back on their own (§3.11c). */
+    val stepBacks: Map<Exercise, StepBack> = emptyMap(),
 ) {
     val level: Level get() = Levels.forTrueBpm(trueBpm)
 

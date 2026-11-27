@@ -83,6 +83,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val reviewPicks = MutableStateFlow<Map<StartKey, Int>>(emptyMap())
     val flash = MutableStateFlow("")
     val confirmRetest = MutableStateFlow(false)
+    /** Exercise waiting for the step-back confirmation (§3.11c). */
+    val confirmStepBack = MutableStateFlow<com.doublebasshero.engine.Exercise?>(null)
     private val _ready = MutableStateFlow(false)
     val ready: StateFlow<Boolean> = _ready
 
@@ -292,6 +294,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun recommendedWeek(rest: Set<Int>) = WeekPlanner.recommend(rest)
+
+    /** Moves one exercise back a level on its own; the boss fight and its comeback test lock again. */
+    fun stepBack(ex: com.doublebasshero.engine.Exercise) = viewModelScope.launch {
+        confirmStepBack.value = null
+        repo.stepBack(ex)
+        Reminders.reschedule(ctx)
+    }
 
     // ---------- week ----------
 

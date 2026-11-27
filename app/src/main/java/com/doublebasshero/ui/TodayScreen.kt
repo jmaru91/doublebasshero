@@ -300,7 +300,8 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                 DayType.SPEED -> "1 bar of 16ths, then 3 bars of rest. Fresh, zero fatigue, long rests."
                 DayType.HYBRID -> "1 bar of 8ths, then 1 bar of 16ths, repeating."
                 DayType.ENDURANCE -> "Non-stop 16ths. Little rest, fatigue on purpose."
-                DayType.BENCHMARK -> "Warm-up, then 4:00 of non-stop 16ths at ${d.level.benchmarkBpm}. That is the whole session."
+                DayType.BENCHMARK -> "Boss fight. Warm-up, then 4:00 of non-stop 16ths at ${d.level.benchmarkBpm} on each exercise: " +
+                    d.level.exercises.joinToString(" · ") { it.title } + ". All clean to level up."
                 DayType.REST -> "No leg work at all. Recovery is part of training: the next cycle starts fresh."
             },
         )
@@ -322,7 +323,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
             val minutes = (SessionBuilder.estimatedDurationSec(plan) + 30) / 60
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Stat("~$minutes′", "Duration", Modifier.weight(1f))
-                Stat("${plan.exercises.sumOf { it.sets }}", "Sets", Modifier.weight(1f))
+                Stat("${plan.exercises.filter { it.comebackBpm == null }.sumOf { it.sets }}", "Sets", Modifier.weight(1f))
                 Stat("${plan.exercises.size}", "Exercises", Modifier.weight(1f))
             }
             Column {
@@ -340,10 +341,15 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(e.exercise.title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 if (e.weak) { HGap(8.dp); Chip("Weak spot", C.bad, size = 11.sp) }
+                                if (e.cap in 1 until plan.cap) {
+                                    HGap(8.dp)
+                                    Chip("LV ${com.doublebasshero.engine.Levels.all.first { it.cap == e.cap }.number}", C.endurance, size = 11.sp)
+                                }
                             }
                             val top = SessionBuilder.projectedTop(plan, e)
                             Text(
-                                "${e.sets} × ${plan.setDurationSec / 60} min · " + when {
+                                if (e.comebackBpm != null) "Comeback test · 4:00 at ${e.comebackBpm}, non-stop 16ths"
+                                else "${e.sets} × ${plan.setDurationSec / 60} min · " + when {
                                     e.raisedStart && e.sets == 1 -> "one set, at the top of the ramp"
                                     e.raisedStart -> "starts higher, up to $top"
                                     plan.deload -> "no ramp"
@@ -354,15 +360,15 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Hud("${e.startBpm}", 22.sp, color)
-                            Label("Start", color = C.muted)
+                            Hud("${e.comebackBpm ?: e.startBpm}", 22.sp, color)
+                            Label(if (e.comebackBpm != null) "Test" else "Start", color = C.muted)
                         }
                     }
                 }
             }
         }
         if (plan != null && isToday) {
-            PrimaryButton(if (plan.isBenchmark) "Start benchmark" else "Start session", { vm.startDay(sel) }, color = color)
+            PrimaryButton(if (plan.isBenchmark) "Start boss fight" else "Start session", { vm.startDay(sel) }, color = color)
             GhostButton("I can't train today", { vm.skipToday() }, Modifier.fillMaxWidth())
         }
         if (isToday && info.state == DayState.SKIPPED) {

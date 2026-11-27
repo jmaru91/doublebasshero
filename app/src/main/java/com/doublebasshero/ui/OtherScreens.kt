@@ -50,6 +50,8 @@ import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.NotificationType
 import com.doublebasshero.engine.Quest
 import com.doublebasshero.engine.SessionBuilder
+import com.doublebasshero.engine.StartBpms
+import com.doublebasshero.engine.StepBacks
 import com.doublebasshero.engine.WeekPlanner
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -261,6 +263,7 @@ fun LevelsScreen(vm: AppViewModel) {
     val d = data ?: return
     val flash by vm.flash.collectAsState()
     val confirm by vm.confirmRetest.collectAsState()
+    val confirmStepBack by vm.confirmStepBack.collectAsState()
     var open by remember { mutableStateOf(d.level.number) }
     val level = d.level
     val history = d.calendar.history
@@ -271,34 +274,56 @@ fun LevelsScreen(vm: AppViewModel) {
         ) {
             Column {
                 Hud("Main quest", 34.sp, italic = true)
-                Body("Benchmark: 4 minutes of non-stop 16ths with clean form.", color = C.muted)
+                Body("Boss fight: every exercise, 4 minutes of non-stop 16ths with clean form.", color = C.muted)
             }
             if (flash.isNotEmpty()) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.warnBg).padding(12.dp)) { Body(flash, color = C.endurance) }
             if (!level.isTop) {
                 val unlocked = d.profile.benchmarkUnlocked
-                val atCap = CapRules.atCap(level, DayType.ENDURANCE, history)
+                val stepBacks = d.calendar.profile.stepBacks
+                val atCap = CapRules.atCap(level, DayType.ENDURANCE, history, stepBacks)
                 val day = d.calendar.benchmarkDay
                 Card(border = if (unlocked) C.hybrid else C.line) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Hud("Benchmark · ${level.benchmarkBpm} BPM", 22.sp, modifier = Modifier.weight(1f))
+                        Hud("Boss fight · ${level.benchmarkBpm} BPM", 22.sp, modifier = Modifier.weight(1f))
                         Chip(if (unlocked) "Unlocked" else "Locked", if (unlocked) C.hybrid else C.dim, size = 13.sp)
                     }
                     val noPedalsNow = d.calendar.day(d.today).noPedals
                     Body(
-                        if (unlocked && noPedalsNow && day == null) "Unlocked. It's played on pedals, so it waits until no-pedals mode is off."
+                        if (stepBacks.isNotEmpty()) "Locked while an exercise is stepped back. Each one comes back through its comeback test."
+                        else if (unlocked && noPedalsNow && day == null) "Unlocked. It's played on pedals, so it waits until no-pedals mode is off."
                         else if (unlocked) (day?.let { "Every exercise is at the cap on Endurance days. Suggested for ${it.label()}, the next fresh day." } ?: "Unlocked. It will be scheduled on the next fresh day.")
                         else "${atCap.size} of ${level.exercises.size} exercises at the cap (${level.cap}) on Endurance days, rated clean. It unlocks when all of them get there.",
                         size = 13.sp,
                     )
+                    Body("Every exercise, 4 minutes of non-stop 16ths at ${level.benchmarkBpm}, clean form. All of them to level up.", color = C.muted, size = 13.sp)
                     level.exercises.forEach { ex ->
                         val ok = ex in atCap
-                        val last = history.filter { it.dayType == DayType.ENDURANCE && it.level == level.number }.maxByOrNull { it.date }?.of(ex)?.topBpm
-                        Row {
+                        val cap = StepBacks.cap(level, ex, stepBacks)
+                        val last = history.filter { it.dayType == DayType.ENDURANCE && it.level == level.number }
+                            .filter { s -> s.of(ex)?.let { StartBpms.counts(level, ex, stepBacks, s.date, it) } == true }
+                            .maxByOrNull { it.date }?.of(ex)?.topBpm
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(ex.title, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(if (ok) "AT CAP" else "${last ?: "—"} / ${level.cap}", style = hud(16.sp, FontWeight.Bold, if (ok) C.hybrid else C.muted))
+                            if (ex in stepBacks) { Chip("LV ${StepBacks.levelOf(level, ex, stepBacks).number} · cap $cap", C.endurance, size = 11.sp); HGap(8.dp) }
+                            Text(if (ok) "AT CAP" else "${last ?: "—"} / $cap", style = hud(16.sp, FontWeight.Bold, if (ok) C.hybrid else C.muted))
+                        }
+                        StepBacks.comebackBpm(level, ex, stepBacks)?.let { bpm ->
+                            val cd = d.calendar.comebackDay(ex)
+                            Body(
+                                "Comeback test at $bpm: " + when {
+                                    cd != null -> "${cd.label()}, the next fresh day."
+                                    stepBacks.getValue(ex).comebackUnlocked -> "unlocked, on the next fresh day you can play it."
+                                    else -> "locked until it's at $cap on Endurance days, clean."
+                                },
+                                color = C.endurance, size = 13.sp,
+                            )
+                        }
+                        if (StepBacks.canStepBack(level, ex, stepBacks)) {
+                            GhostButton("Step back one level", { vm.confirmStepBack.value = ex }, Modifier.fillMaxWidth(), height = 40.dp)
                         }
                     }
-                    if (unlocked && day != null) PrimaryButton("Go to benchmark day", { vm.selectedDay.value = day; vm.go(Screen.Today) })
+                    if (unlocked && day != null) PrimaryButton("Go to boss fight day", { vm.selectedDay.value = day; vm.go(Screen.Today) })
                 }
             }
             Quest.entries.forEach { q ->
@@ -339,12 +364,23 @@ fun LevelsScreen(vm: AppViewModel) {
             Modal({ vm.confirmRetest.value = false }) {
                 Hud("Redo the True BPM test?", 26.sp)
                 Body("Your new True BPM places you on a level again. It's meant for coming back after a long break or an injury, not for skipping the benchmark.")
-                Body("Resets: your level, every start BPM, and the current cycle (back to week 1).", color = C.bad)
+                Body("Resets: your level, every start BPM, every step back, and the current cycle (back to week 1).", color = C.bad)
                 Body("Kept: calendar, session history and progress charts.", color = C.hybrid)
                 Body("To move up a level you still have to take the test in the app; you can't type a higher number.", color = C.endurance)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Cancel", { vm.confirmRetest.value = false }, Modifier.weight(1f))
                     PrimaryButton("Reset and test", vm::startRetest, Modifier.weight(1f), C.bad)
+                }
+            }
+        }
+        confirmStepBack?.let { ex ->
+            val to = Levels.byNumber(StepBacks.levelOf(level, ex, d.calendar.profile.stepBacks).number - 1)
+            Modal({ vm.confirmStepBack.value = null }) {
+                Hud("Step back ${ex.title}?", 26.sp)
+                Body("${ex.title} goes back to level ${to.number}: start BPMs ${to.minBpm}, cap ${to.maxBpm}. Comeback test at ${to.maxBpm + 1} to return. The other exercises stay at level ${level.number}.")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostButton("Cancel", { vm.confirmStepBack.value = null }, Modifier.weight(1f))
+                    PrimaryButton("Step back", { vm.stepBack(ex) }, Modifier.weight(1f), C.endurance)
                 }
             }
         }

@@ -164,7 +164,8 @@ class SessionController(
             when (step) {
                 is Step.Warmup -> (if (step.rewarm) "Re-warm-up. " else "") + r.plan.warmup[step.index].title + "."
                 is Step.Work -> "${step.exercise.title}. Set ${step.set} of ${step.of}. ${SessionRunner.bpm(r, step)}."
-                is Step.BenchmarkTest -> "Benchmark. Four minutes at ${step.bpm}."
+                is Step.BenchmarkTest -> step.exercise?.let { "Boss fight. ${it.title}. Four minutes at ${step.bpm}." } ?: "Benchmark. Four minutes at ${step.bpm}."
+                is Step.ComebackTest -> "Comeback test. ${step.exercise.title}. Four minutes at ${step.bpm}."
                 is Step.Rest -> when (step.kind) {
                     RestKind.SHORT -> "Rest."
                     RestKind.LONG, RestKind.SWITCH_EXERCISE -> "Long rest."

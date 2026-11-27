@@ -53,6 +53,8 @@ data class ProfileEntity(
      * shifted once on startup.
      */
     @ColumnInfo(defaultValue = "1") val startRule: Int = 2,
+    /** Exercises moved back on their own, encoded by StepBacks.encode (§3.11c). */
+    @ColumnInfo(defaultValue = "") val stepBacks: String = "",
 )
 
 @Entity(tableName = "start_bpm", primaryKeys = ["exercise", "dayType"])
@@ -82,6 +84,8 @@ data class SessionEntity(
     val snapshot: String? = null,
     val benchmarkBpm: Int? = null,
     val benchmarkPassed: Boolean? = null,
+    /** Comeback tests played in this session: "FLOOR_HEEL_DOWN:1" passed, ":0" not passed; comma separated. */
+    @ColumnInfo(defaultValue = "") val comeback: String = "",
 )
 
 @Entity(tableName = "week_override")
@@ -165,7 +169,7 @@ interface TrainingDao {
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -194,9 +198,17 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v5: per-exercise step backs and comeback test results. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN stepBacks TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE session ADD COLUMN comeback TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

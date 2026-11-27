@@ -18,6 +18,8 @@ import com.doublebasshero.engine.SessionBuilder
 import com.doublebasshero.engine.SessionResult
 import com.doublebasshero.engine.SetResult
 import com.doublebasshero.engine.StartKey
+import com.doublebasshero.engine.StepBacks
+import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.TrainingCalendar
 import com.doublebasshero.engine.WeekOverrides
 import com.doublebasshero.engine.WeeklyReview
@@ -60,6 +62,7 @@ fun ProfileEntity.toProfile() = Profile(
     noPedals = noPedals,
     noPedalsUntil = noPedalsUntil.takeIf { it >= 0 }?.let { day(it) },
     weakFoot = com.doublebasshero.engine.Foot.entries.firstOrNull { it.name == weakFoot },
+    stepBacks = StepBacks.decode(stepBacks),
 )
 
 fun ProfileEntity.notificationPrefs() = NotificationPrefs(
@@ -98,7 +101,7 @@ data class AppData(
     val review: Pair<LocalDate, List<Recommendation>>? by lazy {
         if (profile.pendingReviewWeek < 0) return@lazy null
         val week = day(profile.pendingReviewWeek)
-        week to WeeklyReview.recommend(level, profile.trueBpm, startBpms, calendar.sessionsIn(week))
+        week to WeeklyReview.recommend(level, profile.trueBpm, startBpms, calendar.sessionsIn(week), calendar.profile.stepBacks)
     }
 
     fun sessionOn(date: LocalDate): SessionEntity? = sessions.lastOrNull { it.date == date.epoch() }
@@ -189,11 +192,20 @@ class Repository(private val dao: TrainingDao) {
             it.copy(
                 trueBpm = trueBpm, cycleStart = today.weekStart().epoch(), benchmarkUnlocked = false,
                 pendingReviewWeek = -1, lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), startRule = 2,
+                stepBacks = "",
             )
         }
     }
 
-    suspend fun benchmarkResult(date: LocalDate, passed: Boolean, bpm: Int, slot: DayType, startedAt: Long) {
+    /** [results]: the boss fight's answers per exercise played, saved as one set each (Clean or Broken). */
+    suspend fun benchmarkResult(
+        date: LocalDate,
+        passed: Boolean,
+        bpm: Int,
+        slot: DayType,
+        startedAt: Long,
+        results: Map<Exercise, Boolean> = emptyMap(),
+    ) {
         val p = profileNow()
         val before = Levels.forTrueBpm(p.trueBpm)
         dao.saveSession(
@@ -201,16 +213,36 @@ class Repository(private val dao: TrainingDao) {
                 date = date.epoch(), slot = slot.name, dayType = DayType.BENCHMARK.name, level = before.number,
                 deload = false, status = SessionStatus.COMPLETE, startedAt = startedAt, updatedAt = System.currentTimeMillis(),
                 benchmarkBpm = bpm, benchmarkPassed = passed,
+                setsJson = encodeSets(results.mapValues { (_, ok) -> listOf(SetResult(bpm, if (ok) FormRating.CLEAN else FormRating.BROKEN)) }),
             ),
         )
         if (passed) {
             val after = Levels.forTrueBpm(bpm)
             dao.addLevelEvent(LevelEventEntity(date = date.epoch(), fromLevel = before.number, toLevel = after.number, trueBpm = bpm))
             dao.clearStartBpms()
-            dao.saveProfile(p.copy(trueBpm = bpm, benchmarkUnlocked = false))
+            dao.saveProfile(p.copy(trueBpm = bpm, benchmarkUnlocked = false, stepBacks = ""))
         } else {
             dao.saveProfile(p.copy(benchmarkUnlocked = false))
         }
+    }
+
+    // ---------- step back (§3.11c) ----------
+
+    /** Moves [ex] back one level on its own: its start BPMs drop to that level's minimum; tests lock again. */
+    suspend fun stepBack(ex: Exercise, today: LocalDate = LocalDate.now()) {
+        val p = profileNow()
+        val level = Levels.forTrueBpm(p.trueBpm)
+        val stepBacks = StepBacks.stepBack(level, ex, StepBacks.decode(p.stepBacks), today)
+        dao.saveStartBpms(StepBacks.startBpmsAfterStepBack(level, ex, stepBacks).map { (k, v) -> StartBpmEntity(k.exercise.name, k.dayType.name, v) })
+        dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks), benchmarkUnlocked = false))
+    }
+
+    /** Comeback tests played on [date]: passed → up one level; not passed (or unanswered) → locks again. */
+    suspend fun applyComebacks(results: Map<Exercise, Boolean>, date: LocalDate) {
+        if (results.isEmpty()) return
+        val p = profileNow()
+        val stepBacks = results.entries.fold(StepBacks.decode(p.stepBacks)) { sb, (ex, ok) -> StepBacks.afterComeback(ex, ok, sb, date) }
+        dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks)))
     }
 
     // ---------- sessions ----------
@@ -279,19 +311,25 @@ class Repository(private val dao: TrainingDao) {
         var cycleStart = day(p.cycleStart)
         var pending = p.pendingReviewWeek
         var unlocked = p.benchmarkUnlocked
+        var stepBacks = StepBacks.decode(p.stepBacks)
         val level = Levels.forTrueBpm(p.trueBpm)
         while (week < current) {
             val inWeek = sessions.filter { it.date >= week && it.date < week.plusWeeks(1) && it.date >= day(p.programStart) }
             val count = inWeek.count { it.dayType.isTraining }
             pending = if (Cycle.reviewApplies(cycleStart, week, count)) week.epoch() else -1
-            if (!Cycle.isDeload(cycleStart, week) && CapRules.benchmarkUnlocked(level, inWeek)) unlocked = true
+            if (!Cycle.isDeload(cycleStart, week)) {
+                if (CapRules.benchmarkUnlocked(level, inWeek, stepBacks)) unlocked = true
+                stepBacks = stepBacks.mapValues { (ex, sb) ->
+                    if (CapRules.comebackUnlocked(level, ex, stepBacks, inWeek)) sb.copy(comebackUnlocked = true) else sb
+                }
+            }
             cycleStart = Cycle.rollover(cycleStart, week, count)
             week = week.plusWeeks(1)
         }
         dao.saveProfile(
             p.copy(
                 cycleStart = cycleStart.epoch(), pendingReviewWeek = pending, benchmarkUnlocked = unlocked,
-                lastProcessedWeek = current.minusWeeks(1).epoch(),
+                lastProcessedWeek = current.minusWeeks(1).epoch(), stepBacks = StepBacks.encode(stepBacks),
             ),
         )
     }
@@ -299,7 +337,8 @@ class Repository(private val dao: TrainingDao) {
     suspend fun acceptReview(chosen: Map<StartKey, Int>) {
         val data = snapshot() ?: return
         val (_, recs) = data.review ?: return
-        val applied = WeeklyReview.apply(data.startBpms, recs, data.level.cap, chosen)
+        val stepBacks = data.calendar.profile.stepBacks
+        val applied = WeeklyReview.apply(data.startBpms, recs, { StepBacks.cap(data.level, it, stepBacks) }, chosen)
         dao.saveStartBpms(applied.map { (k, v) -> StartBpmEntity(k.exercise.name, k.dayType.name, v) })
         updateProfile { it.copy(pendingReviewWeek = -1) }
     }

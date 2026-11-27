@@ -178,7 +178,9 @@ private fun StepHeader(s: LiveSession, step: Step) {
     val (label, title, sub) = when (step) {
         is Step.Warmup -> s.runner.plan.warmup[step.index].let { ex -> Triple((if (step.rewarm) "Re-warm-up " else "") + "${step.index + 1}/${s.runner.plan.warmup.size}", ex.title, ex.subtitle) }
         is Step.Work -> Triple("Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title, step.exercise.description)
-        is Step.BenchmarkTest -> Triple("4:00 · non-stop 16ths", "Benchmark", "Clean form for all four minutes")
+        is Step.BenchmarkTest -> step.exercise?.let { Triple("Boss fight · Exercise ${step.index}/${step.count} · 4:00", it.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes") }
+            ?: Triple("4:00 · non-stop 16ths", "Benchmark", "Clean form for all four minutes")
+        is Step.ComebackTest -> Triple("Comeback test · 4:00", step.exercise.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes")
         is Step.Rest -> Triple(
             "", when (step.kind) { RestKind.FINAL -> "Last set done"; RestKind.SWITCH_EXERCISE -> "Switch exercise"; else -> "Rest" },
             nextLabel(s).let { if (step.kind == RestKind.FINAL) "Rate it, then see your summary." else "Next: $it" },

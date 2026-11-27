@@ -296,10 +296,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun recommendedWeek(rest: Set<Int>) = WeekPlanner.recommend(rest)
 
     /** Moves one exercise back a level on its own; the boss fight and its comeback test lock again. */
-    fun stepBack(ex: com.doublebasshero.engine.Exercise) = viewModelScope.launch {
+    fun stepBack(ex: com.doublebasshero.engine.Exercise) {
+        // Only from the open confirmation: a double tap must not step back twice.
+        if (confirmStepBack.value != ex) return
         confirmStepBack.value = null
-        repo.stepBack(ex)
-        Reminders.reschedule(ctx)
+        viewModelScope.launch {
+            repo.stepBack(ex)
+            Reminders.reschedule(ctx)
+        }
     }
 
     // ---------- week ----------

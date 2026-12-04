@@ -231,7 +231,7 @@ Example: the level tops out at 150 and the user can already burst at 150 on ever
 
 ### 3.10 Prioritize weakness
 
-Weaker exercises get **2–3× more sets**. The extra sets are taken from the strongest exercises, so the session length stays the same.
+The weakest exercise gets **up to twice its sets**. The extra sets are taken from the strongest exercises, so the session length stays the same.
 
 The weak spot is judged on all day types together, but an exercise already **at the cap on today's day type** never gets extra sets that day: more sets can't make it faster. The next weakest exercise takes its place, if it's still clearly behind the strongest.
 
@@ -382,7 +382,7 @@ session(date):
 
 - Each exercise has a **form score**: the moving average of its last N ratings.
 - The session's total set count stays constant (Lvl 1 = 12 sets).
-- The weakest exercise can reach 2–3× the base sets; sets are taken from the strongest, never below 1.
+- The weakest exercise can reach 2× its base sets; sets are taken from the strongest, never below 1.
 - **Pedal Normal** never drops below its base sets.
 - An exercise **at the cap on the session's day type** (its latest result there reached its cap, or its start BPM is already its cap; a stepped-back exercise uses its own cap) is skipped as the weak spot; the next weakest can take its place. Only exercises with a better form score give sets away.
 - An exercise left with **fewer sets than normal** starts higher (start + the day type's Clean step × the missing sets: 2 on Endurance, 3 on Hybrid, 4 on Speed; capped), so its last set still lands where the normal ramp would arrive. A strong exercise is still trained, and recorded, at a challenging speed: 1 set → played at the top, 2 sets → start + one step. Not in deload weeks.

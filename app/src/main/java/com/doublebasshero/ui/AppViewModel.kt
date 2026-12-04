@@ -40,6 +40,7 @@ sealed interface Screen {
     data object Progress : Screen
     data object Levels : Screen
     data object Settings : Screen
+    data object Guide : Screen
     data object Review : Screen
     data object EditWeek : Screen
     data object Player : Screen

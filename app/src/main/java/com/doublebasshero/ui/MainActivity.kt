@@ -99,6 +99,7 @@ fun App(vm: AppViewModel, requestNotifications: () -> Unit) {
                     Screen.Progress -> ProgressScreen(vm)
                     Screen.Levels -> LevelsScreen(vm)
                     Screen.Settings -> SettingsScreen(vm)
+                    Screen.Guide -> GuideScreen(vm)
                     Screen.Review -> ReviewScreen(vm)
                     Screen.EditWeek -> EditWeekScreen(vm)
                     Screen.Player -> PlayerScreen(vm)

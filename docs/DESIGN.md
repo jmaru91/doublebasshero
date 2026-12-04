@@ -608,6 +608,14 @@ The whole session must work with the screen off and the phone on the floor or a 
 - Weakness balancing on/off.
 - Data export/import (backup).
 
+### 6.11 Guide
+
+A reference page with every rule of the game, opened from the book icon in Today's header (next to Settings); back returns to Today.
+
+- One collapsible section per topic, closed by default: Form decides · True BPM and levels · Day types · Your week · A session · The ramp · Week review · The cap and day conversion · Weak spots · Boss fight · Step back and comeback test · Cycle and deload · Skipped days · No-pedals mode · Interrupted sessions.
+- Each section gives the rule in a few lines and an **Example** box with fixed numbers (not the user's own data), e.g. "Endurance, start 112: set 1 Clean → 114, set 2 Clean again → 118".
+- The level table and the ramp / week-review steps are read from the engine, so the guide can't drift from the rules the app plays by. The rest of the text follows this document and must be updated with it.
+
 ---
 
 ## 7. Visual style

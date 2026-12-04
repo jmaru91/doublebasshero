@@ -40,6 +40,8 @@ object Icons {
             "a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09" +
             "a1.65 1.65 0 0 0-1.51 1z",
     )
+    /** Open book (Feather "book-open", MIT). */
+    val book = stroke("M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z", "M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z")
     val close = stroke("M6 6l12 12M18 6L6 18")
     val back = stroke("M15 5l-7 7 7 7")
     val forward = stroke("M9 5l7 7-7 7")

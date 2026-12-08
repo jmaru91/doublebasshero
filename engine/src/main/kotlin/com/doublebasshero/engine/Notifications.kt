@@ -73,7 +73,7 @@ object NotificationPlanner {
         }
         if (day.deloadStarts && NotificationType.CYCLE in on) {
             types += NotificationType.CYCLE
-            texts += "Deload week: half the sets, no ramp."
+            texts += "Deload week: floor exercises only, half the sets, no ramp."
         }
         if (day.cycleStarts && NotificationType.CYCLE in on) {
             types += NotificationType.CYCLE

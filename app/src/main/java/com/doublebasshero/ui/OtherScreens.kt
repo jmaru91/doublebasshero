@@ -141,7 +141,7 @@ fun CalendarScreen(vm: AppViewModel) {
             when {
                 info.type == DayType.BENCHMARK -> Body("Benchmark at ${d.level.benchmarkBpm}: the next fresh day after it unlocked.", color = C.hybrid, size = 13.sp)
                 info.converted -> Body("Every exercise hit the cap on ${info.slot.title} days, so this is an Endurance day.", color = C.endurance, size = 13.sp)
-                info.deload && info.inProgram -> Body("Deload week (week 4 of the cycle): half the sets, no ramp.", color = C.warm, size = 13.sp)
+                info.deload && info.inProgram -> Body("Deload week (week 4 of the cycle): floor exercises only, half the sets, no ramp.", color = C.warm, size = 13.sp)
             }
             if (info.session == null && info.canStart && info.type in DayType.PROGRESSING) {
                 d.calendar.buildSession(sel, d.startBpms)?.let { p ->

@@ -189,7 +189,8 @@ class TrainingCalendar(
             )
             info.type in DayType.PROGRESSING -> SessionBuilder.build(
                 level, info.type, info.slot, profile.trueBpm, startBpms, recentRatings(), profile.prioritizeWeak, info.deload,
-                noPedals = info.noPedals,
+                // Deload weeks are floor-only, like no-pedals mode (§3.12).
+                noPedals = info.noPedals || info.deload,
                 weakFoot = profile.weakFoot,
                 soloLeg = soloLeg,
                 atCap = CapRules.atCap(level, info.type, history, profile.stepBacks),

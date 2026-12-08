@@ -50,7 +50,10 @@ class CalendarTest {
         assertTrue(c.day(LocalDate.of(2026, 10, 28)).deload)
         val plan = c.buildSession(LocalDate.of(2026, 10, 28), emptyMap())!!
         assertTrue(plan.deload)
+        assertTrue(plan.noPedals, "deload weeks are floor-only")
+        assertEquals(NoPedals.exercises(l4), plan.exercises.map { it.exercise })
         assertTrue(plan.exercises.all { it.sets == 2 })
+        assertTrue(c.day(LocalDate.of(2026, 10, 28)).noPedals.not(), "no-pedals mode itself stays off")
     }
 
     @Test fun `maxed Speed turns future Speed days into Endurance`() {

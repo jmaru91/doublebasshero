@@ -287,7 +287,13 @@ When one exercise doesn't hold at the level's speed (e.g. Floor Heel-Down at 100
 ### 3.12 Training cycle (managed by the app)
 
 - **3 hard weeks, then 1 deload week**, repeating. The app tracks where the user is in the cycle and shows it ("Week 2 of 3").
-- **Deload week:** same days, half the sets per exercise (rounded up), every set at the start BPM (no ramp), no week review afterwards (start BPMs carry over), no benchmark. The user can switch it to a full rest week.
+- **Deload week:** same days, **floor exercises only** (no pedals: the no-pedals exercises and sets of §3.13b), half the sets per exercise (rounded up), every set at the start BPM (no ramp), no week review afterwards (start BPMs carry over), no benchmark. The user can switch it to a full rest week.
+
+  | Levels | Deload session |
+  |---|---|
+  | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down, 2 sets each (level 4) |
+  | 6–7 | Floor Heel-Down 2 · Floor Elevated Taps 3 (level 6) |
+  | 8–10 | Floor Heel-Down 2 · Floor Elevated Taps 2 (level 8) |
 - The PDF's reason: fatigue builds up in the muscles and in the central nervous system; proper recovery lets you push harder every cycle.
 
 ### 3.13 Skipped days and busy weeks
@@ -568,7 +574,7 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 | **Week review ready** | First day of the week, morning (merged with the reminder) | "3 start BPMs to change." Opens the review | On |
 | **Benchmark unlocked** | When the week review unlocks it | "Benchmark unlocked: Friday, 120 BPM." | On |
 | **Benchmark day** | Morning of the benchmark day | "Benchmark today. Warm up and stay fresh." | On |
-| **Deload / new cycle** | First day of week 4, and of the next week 1 | "Deload week: half the sets, no ramp." / "New cycle: week 1 of 3." | On |
+| **Deload / new cycle** | First day of week 4, and of the next week 1 | "Deload week: floor exercises only, half the sets, no ramp." / "New cycle: week 1 of 3." | On |
 | **Rest day** | Rest days | "Rest day: no leg work." | Off |
 
 **During a session** (foreground service, required by Android to keep the metronome running):
@@ -652,4 +658,4 @@ No backend: the app works fully offline.
 
 None right now.
 
-Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as hints, always long on Speed days; warm-up includes Solo Leg; Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00, end-of-rest cue on); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).
+Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as hints, always long on Speed days; warm-up includes Solo Leg; Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00, end-of-rest cue on); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).

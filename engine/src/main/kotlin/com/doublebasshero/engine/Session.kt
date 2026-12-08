@@ -56,7 +56,7 @@ data class SessionPlan(
 object SessionBuilder {
     /**
      * A normal session: warm-up, then the level's exercises in order (Pedal Normal
-     * last) played with the day type's pattern. Deload: half the sets, no ramp.
+     * last) played with the day type's pattern. Deload: half the sets, no ramp (the calendar makes it floor-only).
      */
     fun build(
         level: Level,

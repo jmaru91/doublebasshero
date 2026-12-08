@@ -46,6 +46,7 @@ data class ProfileEntity(
     /** Return date (epoch day) from which the mode is off by itself, or -1. */
     @ColumnInfo(defaultValue = "-1") val noPedalsUntil: Long = -1,
     /** RIGHT, LEFT or NONE: the weaker foot gets an extra Solo Leg pass in the warm-up. */
+    /** No longer used (it gave the weaker foot an extra Solo Leg pass); kept so the schema stays the same. */
     @ColumnInfo(defaultValue = "NONE") val weakFoot: String = "NONE",
     /**
      * How saved start BPMs were computed: 1 = below the True BPM so the ramp ended

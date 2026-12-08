@@ -2,6 +2,7 @@ package com.doublebasshero.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -27,41 +28,53 @@ class SessionTest {
         for ((n, sec) in expected) {
             val level = Levels.byNumber(n)
             val p = SessionBuilder.build(level, DayType.ENDURANCE, DayType.ENDURANCE, level.minBpm, emptyMap(), emptyMap(), false, false)
-            val noWarmup = SessionRunner.steps(p).filter { it !is Step.Warmup }.sumOf { SessionRunner.hintSeconds(p, it) }
+            val noWarmup = SessionRunner.steps(p).filterNot { SessionRunner.isWarmup(it) }.sumOf { SessionRunner.hintSeconds(p, it) }
             assertEquals(sec - 140, noWarmup, "level $n")
         }
     }
 
-    @Test fun `Solo Leg keeps the PDF's hands, stretched to 8ths`() {
-        val solo = Warmup.exercises(0)[2]
-        assertEquals(List(6) { "x-x-x-x-" }, solo.hats, "hi-hat on every beat")
-        assertEquals(List(6) { "----s---" }, solo.snare, "snare on beat 3 of each bar (beats 2 and 4 as written)")
-        assertEquals(null, Warmup.exercises(1)[0].hats, "stickings are feet only, as in the PDF")
+    @Test fun `warm-up is squats, then Hand-Foot 1 and 2 in 16ths`() {
+        val w = plan().warmup
+        assertEquals(listOf("Squats", "Hand–Foot 1", "Hand–Foot 2"), w.map { it.title })
+        assertEquals(listOf(WarmupKind.SQUATS, WarmupKind.HAND_FOOT, WarmupKind.HAND_FOOT), w.map { it.kind })
+        assertEquals("R-".repeat(8), w[1].feet, "Hand–Foot 1: right foot on the beat")
+        assertEquals("-L".repeat(8), w[1].snare, "left hand on the snare in between")
+        assertEquals("-L".repeat(8), w[2].feet, "Hand–Foot 2: left foot in between")
+        assertEquals("R-".repeat(8), w[2].snare, "right hand on the snare on the beat")
     }
 
-    @Test fun `Solo Leg 1 and 2 alternate, 16 bars right and 24 left`() {
-        val one = Warmup.exercises(1)
-        val two = Warmup.exercises(2)
-        assertEquals(listOf("RRR-RRR-", "RRR-RRR-", "RRRRR---", "RRRRR---"), one[2].bars)
-        assertEquals(listOf("RRR-RRRR", "-RR-RRR-"), two[2].bars)
-        assertEquals("Solo Leg 2 · left", two[3].title)
-        assertEquals(listOf(4, 6), listOf(one[2].passes(), one[3].passes()), "Solo Leg 1: 16 bars right, 24 left")
-        assertEquals(listOf(8, 12), listOf(two[2].passes(), two[3].passes()), "Solo Leg 2 is half as long, so twice the passes")
-        assertEquals(13, two[3].passes(Foot.LEFT), "the weaker foot still gets an extra pass")
-        assertEquals(listOf(1, 2, 1, 2), (0..3).map { Warmup.soloLegFor(it) })
+    @Test fun `squats are 15 reps at 60, Hand-Foot 2 minutes at the True BPM in whole bars`() {
+        val p = plan() // True BPM 112
+        assertEquals(listOf(60, 112, 112), p.warmup.indices.map { p.warmupBpm(it) })
+        assertEquals(listOf(15, 56, 56), p.warmup.indices.map { p.warmupBars(it) }, "one bar per squat; 2:00 at 112 = 56 bars")
+        assertEquals(listOf(60, 120, 120), p.warmup.indices.map { SessionRunner.hintSeconds(p, Step.Warmup(it)) })
+        val at117 = SessionBuilder.build(l4, DayType.ENDURANCE, DayType.ENDURANCE, 117, emptyMap(), emptyMap(), false, false)
+        assertEquals(59, at117.warmupBars(1), "the fewest whole bars that fill 2:00")
+        assertEquals(59 * 4 * 60_000L / 117, SessionRunner.stepMillis(at117, Step.Warmup(1)))
+        assertEquals(60, SessionBuilder.build(Levels.byNumber(10), DayType.ENDURANCE, DayType.ENDURANCE, 220, emptyMap(), emptyMap(), false, false).warmupBpm(0), "squats: same tempo at every level")
     }
 
-    @Test fun `warm-up plays whole passes with a tempo ramp`() {
-        assertEquals(listOf(4, 2), Warmup.exercises(1).take(2).map { it.passes() }, "stickings: at least 8 bars, at least 2 passes")
-        val bpms = (0..3).map { Warmup.bpm(117, it) }
-        assertEquals(listOf(76, 87, 99, 99), bpms, "quarter clicks: stickings 65% → 75%, both Solo Leg feet at 85%")
-        assertEquals(40, Warmup.bpm(60, 0), "never below 40")
-        assertEquals(16 * 4 * 60_000L / 99, Warmup.millis(Warmup.exercises(1)[2], 99), "Solo Leg 1 right: 4 passes × 4 bars × 4 beats (8ths, two per click)")
+    @Test fun `deload weeks and no-pedals mode play the floor warm-up`() {
+        for (p in listOf(plan(deload = true), SessionBuilder.build(l4, DayType.ENDURANCE, DayType.ENDURANCE, 112, emptyMap(), emptyMap(), false, false, noPedals = true))) {
+            assertTrue(p.floorWarmup)
+            assertEquals(listOf("Squats", "Hand–Foot 1", "Hand–Foot 2"), p.warmup.map { it.title })
+            assertEquals(listOf(60, 95, 95), p.warmup.indices.map { p.warmupBpm(it) }, "Hand–Foot at 85% of 112")
+            assertEquals(listOf(15, 24, 24), p.warmup.indices.map { p.warmupBars(it) }, "1:00 at 95 = 23.75 → 24 bars")
+        }
+        assertFalse(plan().floorWarmup)
+    }
+
+    @Test fun `warm-up steps pause after the squats to sit down`() {
         val p = plan()
-        assertEquals(1, p.soloLeg)
-        assertEquals((0..3).map { Warmup.bpm(112, it) }, (0..3).map { SessionRunner.bpm(SessionRunner.start(p), Step.Warmup(it)) })
-        val total = (0..3).sumOf { SessionRunner.hintSeconds(p, Step.Warmup(it)) }
-        assertTrue(total in 100..240, "about two to four minutes, was $total s")
+        val steps = SessionRunner.steps(p)
+        assertEquals(listOf(Step.Warmup(0), Step.SitDown(), Step.Warmup(1), Step.Warmup(2)), steps.take(4))
+        assertIs<Step.Work>(steps[4])
+        assertFalse(SessionRunner.isTimed(Step.SitDown()), "waits for Ready")
+        assertEquals(Rests.SHORT_SEC, SessionRunner.hintSeconds(p, Step.SitDown()))
+        assertEquals(0, SessionRunner.bpm(SessionRunner.start(p), Step.SitDown()))
+        assertTrue(steps.take(4).all { SessionRunner.isWarmup(it) })
+        val total = steps.take(4).sumOf { SessionRunner.hintSeconds(p, it) }
+        assertEquals(60 + 20 + 120 + 120, total)
     }
 
     @Test fun `first set starts at the True BPM and the ramp climbs from there`() {
@@ -138,7 +151,7 @@ class SessionTest {
 
     @Test fun `runner logs sets, ratings and the ramp`() {
         var s = SessionRunner.start(plan())
-        repeat(4) { assertIs<Step.Warmup>(s.step); s = SessionRunner.advance(s) }
+        repeat(4) { assertTrue(SessionRunner.isWarmup(s.step!!)); s = SessionRunner.advance(s) }
         assertEquals(112, SessionRunner.bpm(s))
         s = SessionRunner.advance(s) // set 1 done
         assertEquals(114, SessionRunner.nextBpm(s), "an unrated set counts as clean")
@@ -226,7 +239,7 @@ class SessionTest {
 
     @Test fun `resume rules for the warm-up and for rests`() {
         var s = SessionRunner.start(plan())
-        s = SessionRunner.advance(s) // into Sticking 2
+        s = SessionRunner.advance(s) // squats done, now sitting down
         val restarted = SessionRunner.resume(s, rewarm = true)
         assertEquals(0, restarted.index, "an interrupted warm-up starts over")
         assertEquals(s.steps.size, restarted.steps.size, "no second warm-up")
@@ -237,17 +250,39 @@ class SessionTest {
         assertIs<Step.Warmup>(r.steps[r.index + 1], "then the re-warm-up, before set 2")
     }
 
+    @Test fun `an interrupted re-warm-up starts that re-warm-up over, not the session`() {
+        var s = SessionRunner.start(plan())
+        repeat(5) { s = SessionRunner.advance(s) } // warm-up and set 1 done, now resting
+        s = SessionRunner.resume(s, rewarm = true)
+        s = SessionRunner.advance(s) // rest done
+        repeat(2) { s = SessionRunner.advance(s) } // re-warm squats and sit-down done
+        assertEquals(Step.Warmup(1, rewarm = true), s.step)
+        val again = SessionRunner.resume(s, rewarm = true)
+        assertEquals(Step.Warmup(0, rewarm = true), again.step, "back to the start of the re-warm-up")
+        assertEquals(6, again.index, "not to the session's first warm-up")
+        assertEquals(s.steps, again.steps, "no third warm-up")
+        assertEquals(1, again.setsDone)
+    }
+
+    @Test fun `a snapshot with an older warm-up resumes with today's`() {
+        val p = plan()
+        val work = SessionRunner.steps(p).filterNot { SessionRunner.isWarmup(it) }
+        val oldWarmup = (0..3).map { Step.Warmup(it) } // Stickings and Solo Leg
+        val old = SessionRunner.start(p).copy(steps = oldWarmup + work, index = 2)
+        val inWarmup = SessionRunner.resume(old, rewarm = true)
+        assertEquals(SessionRunner.steps(p), inWarmup.steps)
+        assertEquals(0, inWarmup.index)
+        val later = SessionRunner.resume(old.copy(index = 5), rewarm = false) // in set 1's rest
+        assertEquals(SessionRunner.steps(p), later.steps)
+        assertEquals(work[1], later.step)
+    }
+
     @Test fun `boss fight is warm-up plus 4 minutes per exercise`() {
         val p = SessionBuilder.benchmark(l4, 120, 112, placement = false)
         val steps = SessionRunner.steps(p)
         assertEquals(4 + 4 * 2, steps.size, "warm-up, then a 4:00 test and its rest per exercise")
         assertEquals(Step.BenchmarkTest(120, Exercise.PEDAL_NORMAL, 4, 4), steps[steps.size - 2])
         assertEquals(1, SessionRunner.steps(SessionBuilder.benchmark(l4, 112, 112, placement = true)).size)
-    }
-
-    @Test fun `warm-up grids are in 8ths`() {
-        assertTrue((0..2).all { v -> Warmup.exercises(v).all { ex -> ex.bars.all { it.length == 8 } } })
-        assertEquals(listOf("RRR-RRR-", "RRR-RRR-", "RRRRR---", "RRRRR---", "RRR-RRRR", "-RR-RRR-"), Warmup.exercises(0)[2].bars)
     }
 
     @Test fun `rating average thresholds`() {

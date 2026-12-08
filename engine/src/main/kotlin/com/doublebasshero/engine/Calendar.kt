@@ -23,8 +23,6 @@ data class Profile(
     val noPedals: Boolean = false,
     /** Back with pedals from this day on (the mode switches itself off); null = until turned off. */
     val noPedalsUntil: LocalDate? = null,
-    /** The weaker foot gets an extra Solo Leg pass in the warm-up. */
-    val weakFoot: Foot? = null,
     /** Exercises moved back on their own (§3.11c). */
     val stepBacks: Map<Exercise, StepBack> = emptyMap(),
 ) {
@@ -181,18 +179,14 @@ class TrainingCalendar(
 
     fun buildSession(date: LocalDate, startBpms: Map<StartKey, Int>): SessionPlan? {
         val info = day(date)
-        // Solo Leg 1 and 2 alternate from one training session to the next.
-        val soloLeg = Warmup.soloLegFor(history.count { it.date < date })
         return when {
             info.type == DayType.BENCHMARK -> SessionBuilder.benchmark(
-                level, level.benchmarkBpm, profile.trueBpm, placement = false, slot = info.slot, weakFoot = profile.weakFoot, soloLeg = soloLeg,
+                level, level.benchmarkBpm, profile.trueBpm, placement = false, slot = info.slot,
             )
             info.type in DayType.PROGRESSING -> SessionBuilder.build(
                 level, info.type, info.slot, profile.trueBpm, startBpms, recentRatings(), profile.prioritizeWeak, info.deload,
                 // Deload weeks are floor-only, like no-pedals mode (§3.12).
                 noPedals = info.noPedals || info.deload,
-                weakFoot = profile.weakFoot,
-                soloLeg = soloLeg,
                 atCap = CapRules.atCap(level, info.type, history, profile.stepBacks),
                 stepBacks = profile.stepBacks,
                 comebacks = if (info.deload) emptySet() else comebacksOn(date),

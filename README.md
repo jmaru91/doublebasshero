@@ -9,7 +9,7 @@ The training method follows the Art of Double Bass routine: three pillars (form,
 - **Levels and quests**: 10 levels from 60 to 220 BPM. Your level comes from your True BPM: the speed at which you hold 4 minutes of non-stop 16ths with clean form.
 - **Weekly plan**: 1 Speed, 1 Hybrid and 3 Endurance days, built around your two usual days off. You can change a single week, and missed days are re-planned with a suggested make-up day.
 - **Guided sessions**:
-  - a warm-up shown as R/L step grids;
+  - a warm-up of squats and Hand–Foot 16ths (a floor version in deload weeks and no-pedals mode), shown as drum notation;
   - each level's exercises, played with the day's pattern (bursts, 8ths/16ths intervals, or non-stop);
   - a BPM ramp from set to set.
 - **Form decides**: you rate every set (Clean / Shaky / Broken). Each week the app recommends new start BPMs, and you confirm or adjust them.

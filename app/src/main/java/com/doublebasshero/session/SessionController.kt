@@ -21,6 +21,7 @@ import com.doublebasshero.engine.SessionPlan
 import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.Step
 import com.doublebasshero.engine.Warmup
+import com.doublebasshero.engine.WarmupKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -164,7 +165,10 @@ class SessionController(
         if (!voice) return
         speakerSay(
             when (step) {
-                is Step.Warmup -> (if (step.rewarm) "Re-warm-up. " else "") + r.plan.warmup[step.index].title + "."
+                is Step.Warmup -> (if (step.rewarm) "Re-warm-up. " else "") + r.plan.warmup[step.index].let { ex ->
+                    if (ex.kind == WarmupKind.SQUATS) "${ex.title}. ${Warmup.SQUAT_REPS} reps." else "${ex.title}. ${r.plan.warmupBpm(step.index)}."
+                }
+                is Step.SitDown -> Warmup.sitDownTitle(r.plan.floorWarmup) + "."
                 is Step.Work -> "${step.exercise.title}. Set ${step.set} of ${step.of}. ${SessionRunner.bpm(r, step)}."
                 is Step.BenchmarkTest -> step.exercise?.let { "Boss fight. ${it.title}. Four minutes at ${step.bpm}." } ?: "Benchmark. Four minutes at ${step.bpm}."
                 is Step.ComebackTest -> "Comeback test. ${step.exercise.title}. Four minutes at ${step.bpm}."
@@ -225,10 +229,10 @@ class SessionController(
         enterStep(announce = true)
     }
 
-    /** Headset single press / main button: pause-resume while playing, Ready during a rest. */
+    /** Headset single press / main button: pause-resume while playing, Ready during a rest or the sit-down. */
     fun primary() {
         val step = _state.value?.step ?: return
-        if (step is Step.Rest) advance() else togglePause()
+        if (SessionRunner.isTimed(step)) togglePause() else advance()
     }
 
     fun togglePause() {

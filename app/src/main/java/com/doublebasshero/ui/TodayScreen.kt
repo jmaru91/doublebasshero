@@ -330,7 +330,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
             }
             Column {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Body("Warm-up · Solo Leg ${plan.soloLeg}", Modifier.weight(1f))
+                    Body(if (plan.floorWarmup) "Warm-up · floor" else "Warm-up", Modifier.weight(1f))
                     val warmSec = com.doublebasshero.engine.SessionRunner.steps(plan)
                         .filterIsInstance<com.doublebasshero.engine.Step.Warmup>()
                         .sumOf { com.doublebasshero.engine.SessionRunner.hintSeconds(plan, it) + 240 / plan.warmupBpm(it.index) } // + count-in bar

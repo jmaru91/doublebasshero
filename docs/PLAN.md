@@ -21,7 +21,7 @@ Source of truth for the rules: [DESIGN.md](DESIGN.md). This file tracks how they
 
 ## Phases
 
-1. **Engine** — levels, exercises, patterns, warm-up grids; week recommendation and re-planning (skips, unavailable days, make-up, busy-week priority); session builder with weakness balancing and deload; session runner (steps, per-set rating, ramp, crash-safe snapshot, resume after interruption); rating averages, weekly review, cap/day conversion, benchmark unlock and scheduling; 3+1 cycle with short-week rule; retest rule; notification planner; calendar model that combines all of it.
+1. **Engine** — levels, exercises, patterns, warm-up (squats, Hand–Foot, floor version); week recommendation and re-planning (skips, unavailable days, make-up, busy-week priority); session builder with weakness balancing and deload; session runner (steps, per-set rating, ramp, crash-safe snapshot, resume after interruption); rating averages, weekly review, cap/day conversion, benchmark unlock and scheduling; 3+1 cycle with short-week rule; retest rule; notification planner; calendar model that combines all of it.
 2. **Data** — Room entities/DAOs, repository exposing the calendar model as flows.
 3. **Metronome service** — sample-accurate quarter-note clicks with bar-type accent, chimes and rest cue in the same stream, TTS prompts, session notification with lock-screen actions, headset buttons, crash-safe snapshot after every step.
 4. **Screens** — onboarding, Today, player (+ rest, rating, ramp, close dialog), summary, benchmark result, level up, week review, edit week, calendar, progress, levels, settings.

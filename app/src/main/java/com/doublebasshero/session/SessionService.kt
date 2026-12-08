@@ -192,6 +192,11 @@ class SessionService : LifecycleService() {
                     b.addAction(0, "Ready", action(ACTION_READY))
                 }
             }
+            is Step.SitDown -> {
+                b.setContentTitle("${Warmup.sitDownTitle(r.plan.floorWarmup)} · next: ${nextTitle(r)}")
+                b.setContentText("Warm-up · tap Ready when you're set")
+                b.addAction(0, "Ready", action(ACTION_READY))
+            }
             null -> b.setContentTitle("Double Bass Hero")
             else -> {
                 val title = when (step) {
@@ -219,7 +224,7 @@ class SessionService : LifecycleService() {
     }
 
     private fun nextTitle(r: com.doublebasshero.engine.RunnerState): String =
-        r.steps.drop(r.index + 1).firstOrNull { it !is Step.Rest }?.let {
+        r.steps.drop(r.index + 1).firstOrNull { SessionRunner.isTimed(it) }?.let {
             when (it) {
                 is Step.Work -> it.exercise.title
                 is Step.Warmup -> r.plan.warmup[it.index].title

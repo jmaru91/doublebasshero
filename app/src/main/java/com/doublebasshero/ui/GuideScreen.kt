@@ -181,13 +181,15 @@ private val guideSections = listOf(
         Example("Rest days Thursday and Sunday: Speed on Monday (fresh after Sunday), Hybrid Tuesday, Endurance Wednesday, Friday and Saturday.")
     },
     Section("A session", C.hybrid) {
-        Body("1. Warm-up (~2–5 min): two sticking patterns and a Solo Leg for each foot, all in 8th notes, with a bar of count-in before each.")
+        Body("1. Warm-up (~5 min): 15 squats at 60 BPM (2 clicks down, 2 up), then you sit at the kit and tap Ready. Then 16ths alternating hand and foot at your True BPM: Hand–Foot 1, right foot on the beat and left hand on the snare, 2:00; Hand–Foot 2, right hand on the snare on the beat and left foot, 2:00. A bar of count-in before each.")
+        Body("In deload weeks and in no-pedals mode the warm-up moves to the floor: the same squats, then each Hand–Foot for 1:00 at 85% of your True BPM, the foot tapping on the floor and the hand on the snare or your thigh.")
         Body("2. The exercises of your level, in order, Pedal Normal last, each with the day's pattern and the level's sets.")
         Body("3. Rests are a hint, not a timer: the app says short (~20 s) or long (~3 min), counts the time, and waits for you to tap Ready.")
         Example(
             "Level 4 Endurance day: warm-up, then Floor Hip 3 × 2′, Floor Heel-Up 3 × 2′, Floor Heel-Down 3 × 2′, Pedal Normal 3 × 2′.",
-            "Short rest between sets, long rest between exercises. About 37 minutes.",
+            "Short rest between sets, long rest between exercises. About 40 minutes.",
         )
+        Example("True BPM 117: squats at 60, then Hand–Foot 1 and 2 at 117 (59 bars each). In a deload week: Hand–Foot at 99, 25 bars each.")
     },
     Section("The ramp", C.endurance) {
         Body("Set 1 starts at that exercise's start BPM for the day type. Your rating sets the next set's BPM; you don't choose the step. Two Clean sets in a row mean you're strong enough to push: double step. Never above the cap.")
@@ -280,7 +282,7 @@ private val guideSections = listOf(
         Table {
             TableRow(listOf("Back after", "What happens"), listOf(0.3f, 0.7f), header = true)
             TableRow(listOf("< 15 min", "Resume restarts the interrupted set, same BPM."), listOf(0.3f, 0.7f))
-            TableRow(listOf("≥ 15 min", "A short warm-up first, then the set. Always on Speed days."), listOf(0.3f, 0.7f))
+            TableRow(listOf("≥ 15 min", "The warm-up again, squats included, then the set. Always on Speed days."), listOf(0.3f, 0.7f))
             TableRow(listOf("Next day", "No resume: the finished sets are saved as a partial session."), listOf(0.3f, 0.7f))
         }
         Example("Battery dies during Floor Heel-Down set 3 of 6. You plug in and reopen 30 minutes later: warm-up, then set 3 again at the same BPM.")

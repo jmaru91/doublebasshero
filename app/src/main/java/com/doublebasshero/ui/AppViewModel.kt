@@ -144,7 +144,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val step = runner.step
                 val title = when (step) {
                     is com.doublebasshero.engine.Step.Work -> "${step.exercise.title}, set ${step.set}/${step.of}"
-                    is com.doublebasshero.engine.Step.Warmup -> "the warm-up"
+                    is com.doublebasshero.engine.Step.Warmup, is com.doublebasshero.engine.Step.SitDown -> "the warm-up"
                     is com.doublebasshero.engine.Step.ComebackTest -> "the ${step.exercise.title} comeback test"
                     else -> "a rest"
                 }

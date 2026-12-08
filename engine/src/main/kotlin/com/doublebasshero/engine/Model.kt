@@ -115,97 +115,67 @@ enum class FormRating(val score: Int, val title: String) {
     BROKEN(0, "Broken"),
 }
 
-@Serializable
-enum class Foot(val title: String) { RIGHT("Right"), LEFT("Left") }
+enum class WarmupKind { SQUATS, HAND_FOOT }
 
 /**
- * A warm-up exercise: one string per bar, one character per 8th note.
- * Feet: 'R' / 'L' = foot, '-' = rest. Hands (as written in the PDF, null when the
- * exercise is feet only): [hats] 'x' = hi-hat, [snare] 's' = snare.
- * [foot] is set for the one-foot exercises. [basePasses] = whole passes of the pattern.
+ * A warm-up exercise (§3.6). Hand–Foot: one bar of 16ths, repeated, one character per
+ * 16th: [feet] 'R' / 'L' = which foot, [snare] 'R' / 'L' = which hand, '-' = silent.
+ * It plays [tempo] × the True BPM, for at least [seconds] in whole bars. Squats have no notes.
  */
 data class WarmupExercise(
+    val kind: WarmupKind,
     val title: String,
     val subtitle: String,
-    val bars: List<String>,
-    val foot: Foot? = null,
-    val hats: List<String>? = null,
-    val snare: List<String>? = null,
-    val basePasses: Int = Warmup.defaultPasses(bars.size),
-) {
-    /** The weaker foot's Solo Leg gets one extra pass. */
-    fun passes(weakFoot: Foot? = null): Int = basePasses + if (weakFoot != null && foot == weakFoot) 1 else 0
-}
+    val feet: String = "",
+    val snare: String = "",
+    val tempo: Double = 1.0,
+    val seconds: Int = 0,
+)
 
 object Warmup {
-    /** Solo Leg 1 (two bars) and Solo Leg 2 (one bar) as written, in 16ths. */
-    private val solo1Written = listOf("xxx-xxx-xxx-xxx-", "xxxxx---xxxxx---")
-    private val solo2Written = listOf("xxx-xxxx-xx-xxx-")
+    const val SQUAT_REPS = 15
+    /** Squats: 2 clicks down, 2 up, at the same tempo at every level. */
+    const val SQUAT_BPM = 60
 
-    /** Hands in the PDF's Solo Leg: hi-hat in 8ths, snare on beats 2 and 4 (16th grid). */
-    private const val SOLO_HATS = "x-x-x-x-x-x-x-x-"
-    private const val SOLO_SNARE = "----s-------s---"
-
-    /** Each exercise plays whole passes of its pattern, at least this many bars. */
-    const val MIN_BARS = 8
+    private val squats = WarmupExercise(WarmupKind.SQUATS, "Squats", "$SQUAT_REPS reps · 2 clicks down, 2 up")
 
     /**
-     * Solo Leg alternates between days. The one of the day plays 16 bars on the right
-     * foot and a bit more, 24 bars, on the left: Solo Leg 1 (4 bars) 4 / 6 passes,
-     * Solo Leg 2 (2 bars) 8 / 12 passes.
+     * The warm-up of a session: squats, then Hand–Foot 1 and 2. [floor] (deload weeks,
+     * no-pedals mode): foot on the floor, 1:00 each at 85% of the True BPM instead of
+     * 2:00 at the True BPM.
      */
-    fun soloBars(foot: Foot): Int = if (foot == Foot.LEFT) 24 else 16
-
-    /** At least 2 passes and at least [MIN_BARS] bars, never cut mid-pattern. */
-    fun defaultPasses(bars: Int): Int = maxOf(2, (MIN_BARS + bars - 1) / bars)
-
-    /** The warm-up plays everything in 8ths: each written bar of 16ths becomes two bars. */
-    private fun to8ths(written: List<String>) = written.flatMap { listOf(it.substring(0, 8), it.substring(8)) }
-
-    private val stickings = listOf(
-        WarmupExercise("Sticking 1", "8th notes · alternate, then four on one foot", listOf("RLRLRRRR", "LRLRLLLL")),
-        WarmupExercise(
-            "Sticking 2", "8th notes · alternate, then twelve on one foot",
-            listOf("RLRLRRRR", "RRRRRRRR", "LRLRLLLL", "LLLLLLLL"),
-        ),
-    )
-
-    /**
-     * The warm-up of a day. [soloLeg] = 1 or 2: that Solo Leg only, with double the
-     * passes (they alternate between training days); 0 = both, as in sessions saved
-     * by older versions.
-     */
-    fun exercises(soloLeg: Int = 0): List<WarmupExercise> {
-        val written = when (soloLeg) { 1 -> solo1Written; 2 -> solo2Written; else -> solo1Written + solo2Written }
-        val bars = to8ths(written)
-        val hats = to8ths(List(written.size) { SOLO_HATS })
-        val snare = to8ths(List(written.size) { SOLO_SNARE })
-        val name = if (soloLeg in 1..2) "Solo Leg $soloLeg" else "Solo Leg 1 + 2"
-        fun solo(foot: Foot) = WarmupExercise(
-            "$name · ${foot.title.lowercase()}", "8th notes · ${foot.title.lowercase()} foot only",
-            bars.map { it.replace('x', if (foot == Foot.RIGHT) 'R' else 'L') }, foot, hats, snare,
-            if (soloLeg in 1..2) soloBars(foot) / bars.size else defaultPasses(bars.size),
+    fun exercises(floor: Boolean): List<WarmupExercise> {
+        val (tempo, seconds) = if (floor) 0.85 to 60 else 1.0 to 120
+        val where = if (floor) "on the floor" else "on the pedal"
+        val hand = if (floor) "snare or thigh" else "snare"
+        return listOf(
+            squats,
+            WarmupExercise(
+                WarmupKind.HAND_FOOT, "Hand–Foot 1", "16ths · right foot $where on the beat, left hand on the $hand",
+                feet = "R-".repeat(8), snare = "-L".repeat(8), tempo = tempo, seconds = seconds,
+            ),
+            WarmupExercise(
+                WarmupKind.HAND_FOOT, "Hand–Foot 2", "16ths · right hand on the $hand on the beat, left foot $where",
+                feet = "-L".repeat(8), snare = "R-".repeat(8), tempo = tempo, seconds = seconds,
+            ),
         )
-        return stickings + solo(Foot.RIGHT) + solo(Foot.LEFT)
     }
 
-    /** Solo Leg 1 and 2 alternate: [sessionsBefore] = training sessions already done. */
-    fun soloLegFor(sessionsBefore: Int): Int = sessionsBefore % 2 + 1
+    /** The pause after the squats, until Ready. */
+    fun sitDownTitle(floor: Boolean): String = if (floor) "Sit down" else "Sit at the kit"
 
-    /**
-     * Warm-up metronome tempo (quarter-note clicks; the notes are 8ths, two per
-     * click), as a share of the True BPM: the stickings ramp up (65% → 75%), both
-     * Solo Leg feet play at the same 85%.
-     */
-    private val TEMPO = listOf(0.65, 0.75, 0.85, 0.85)
+    /** Metronome tempo (quarter clicks); [base] is the True BPM. */
+    fun bpm(ex: WarmupExercise, base: Int): Int =
+        if (ex.kind == WarmupKind.SQUATS) SQUAT_BPM else (base * ex.tempo).toInt().coerceAtLeast(MIN_BPM)
 
     const val MIN_BPM = 40
 
-    fun bpm(trueBpm: Int, index: Int): Int = (trueBpm * TEMPO[index]).toInt().coerceAtLeast(MIN_BPM)
+    /** Squats: one bar per rep. Hand–Foot: the fewest whole bars (4 clicks each) that fill its time. */
+    fun bars(ex: WarmupExercise, bpm: Int): Int =
+        if (ex.kind == WarmupKind.SQUATS) SQUAT_REPS else (ex.seconds * bpm + 239) / 240
 
-    /** Exact length of an exercise in ms (count-in excluded): passes × bars × 4 beats. */
-    fun millis(ex: WarmupExercise, bpm: Int, weakFoot: Foot? = null): Long =
-        ex.passes(weakFoot) * ex.bars.size * 4 * 60_000L / bpm
+    /** Exact length in ms (count-in excluded). */
+    fun millis(ex: WarmupExercise, bpm: Int): Long = bars(ex, bpm) * 4 * 60_000L / bpm
 }
 
 /** Rest hints. They are suggestions: nothing starts on its own. */

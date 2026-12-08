@@ -26,6 +26,7 @@ data class SessionPlan(
     /** The week slot this session fills (before any Speed/Hybrid → Endurance conversion). */
     val slot: DayType,
     val deload: Boolean,
+    /** The warm-up's base tempo: the True BPM (for snapshots from versions without [trueBpm]). */
     val warmupBpm: Int,
     val withWarmup: Boolean,
     val exercises: List<PlannedExercise>,
@@ -33,17 +34,19 @@ data class SessionPlan(
     val benchmarkBpm: Int? = null,
     /** Floor exercises only (no-pedals mode). */
     val noPedals: Boolean = false,
-    /** Drives the warm-up tempo ramp (0 in snapshots from older versions). */
+    /** Sets the warm-up tempo (0 in snapshots from older versions). */
     val trueBpm: Int = 0,
-    /** Gets an extra Solo Leg pass in the warm-up. */
-    val weakFoot: Foot? = null,
-    /** Which Solo Leg the warm-up plays today (1 or 2; 0 = both, older sessions). */
-    val soloLeg: Int = 0,
 ) {
-    val warmup: List<WarmupExercise> get() = Warmup.exercises(soloLeg)
+    /** Deload weeks and no-pedals mode warm up on the floor (§3.6). */
+    val floorWarmup: Boolean get() = deload || noPedals
 
-    /** Warm-up tempo for exercise [index]; older snapshots fall back to their single tempo. */
-    fun warmupBpm(index: Int): Int = if (trueBpm > 0) Warmup.bpm(trueBpm, index) else warmupBpm
+    val warmup: List<WarmupExercise> get() = Warmup.exercises(floorWarmup)
+
+    /** Warm-up tempo for exercise [index]; older snapshots fall back to their saved tempo. */
+    fun warmupBpm(index: Int): Int = Warmup.bpm(warmup[index], if (trueBpm > 0) trueBpm else warmupBpm)
+
+    /** Whole bars warm-up exercise [index] plays. */
+    fun warmupBars(index: Int): Int = Warmup.bars(warmup[index], warmupBpm(index))
 
     val cap: Int get() = Levels.byNumber(level).cap
 
@@ -68,8 +71,6 @@ object SessionBuilder {
         prioritizeWeak: Boolean,
         deload: Boolean,
         noPedals: Boolean = false,
-        weakFoot: Foot? = null,
-        soloLeg: Int = 1,
         atCap: Set<Exercise> = emptySet(),
         stepBacks: Map<Exercise, StepBack> = emptyMap(),
         comebacks: Set<Exercise> = emptySet(),
@@ -87,12 +88,10 @@ object SessionBuilder {
             dayType = dayType,
             slot = slot,
             deload = deload,
-            warmupBpm = Warmup.bpm(trueBpm, 0),
+            warmupBpm = trueBpm,
             withWarmup = true,
             noPedals = noPedals,
             trueBpm = trueBpm,
-            weakFoot = weakFoot,
-            soloLeg = soloLeg,
             exercises = base.keys.map { ex ->
                 val n = sets.getValue(ex)
                 val start = startOf(ex)
@@ -122,20 +121,16 @@ object SessionBuilder {
         trueBpm: Int,
         placement: Boolean,
         slot: DayType = DayType.SPEED,
-        weakFoot: Foot? = null,
-        soloLeg: Int = 1,
     ) = SessionPlan(
         level = level.number,
         dayType = DayType.BENCHMARK,
         slot = slot,
         deload = false,
-        warmupBpm = Warmup.bpm(trueBpm, 0),
+        warmupBpm = trueBpm,
         withWarmup = !placement,
         exercises = if (placement) emptyList() else level.exercises.map { PlannedExercise(it, sets = 1, startBpm = bpm) },
         benchmarkBpm = bpm,
         trueBpm = trueBpm,
-        weakFoot = weakFoot,
-        soloLeg = soloLeg,
     )
 
     /** Estimated length with the rest hints, in seconds. */
@@ -153,6 +148,10 @@ enum class RestKind { SHORT, LONG, SWITCH_EXERCISE, FINAL }
 sealed class Step {
     @Serializable
     data class Warmup(val index: Int, val rewarm: Boolean = false) : Step()
+
+    /** After the squats: sit at the kit (or down, on the floor warm-up), then Ready. */
+    @Serializable
+    data class SitDown(val rewarm: Boolean = false) : Step()
 
     @Serializable
     data class Work(val exercise: Exercise, val set: Int, val of: Int, val exerciseIndex: Int, val exerciseCount: Int) : Step()
@@ -194,7 +193,7 @@ data class RunnerState(
 object SessionRunner {
     fun steps(plan: SessionPlan): List<Step> {
         val out = mutableListOf<Step>()
-        if (plan.withWarmup) plan.warmup.indices.forEach { out += Step.Warmup(it) }
+        if (plan.withWarmup) out += warmupSteps(plan, rewarm = false)
         val n = plan.exercises.size
         fun testRest(i: Int, ex: Exercise) = Step.Rest(if (i < n - 1) RestKind.SWITCH_EXERCISE else RestKind.FINAL, ex, null, test = true)
         if (plan.isBenchmark) {
@@ -227,6 +226,13 @@ object SessionRunner {
         return out
     }
 
+    /** The warm-up as steps: each exercise, with the sit-down pause right after the squats. */
+    fun warmupSteps(plan: SessionPlan, rewarm: Boolean): List<Step> = plan.warmup.flatMapIndexed { i, ex ->
+        listOf(Step.Warmup(i, rewarm)) + if (ex.kind == WarmupKind.SQUATS) listOf(Step.SitDown(rewarm)) else emptyList()
+    }
+
+    fun isWarmup(step: Step): Boolean = step is Step.Warmup || step is Step.SitDown
+
     fun start(plan: SessionPlan): RunnerState = RunnerState(
         plan = plan,
         steps = steps(plan),
@@ -236,15 +242,16 @@ object SessionRunner {
         sets = emptyMap(),
     )
 
-    /** Exact length of a timed step in ms (warm-up: whole passes of the pattern). */
+    /** Exact length of a timed step in ms (warm-up: whole bars). */
     fun stepMillis(plan: SessionPlan, step: Step): Long = when (step) {
-        is Step.Warmup -> Warmup.millis(plan.warmup[step.index], plan.warmupBpm(step.index), plan.weakFoot)
+        is Step.Warmup -> Warmup.millis(plan.warmup[step.index], plan.warmupBpm(step.index))
         else -> hintSeconds(plan, step) * 1000L
     }
 
     /** Seconds a timed step lasts, or the rest hint for a rest step. */
     fun hintSeconds(plan: SessionPlan, step: Step): Int = when (step) {
         is Step.Warmup -> ((stepMillis(plan, step) + 999) / 1000).toInt()
+        is Step.SitDown -> Rests.SHORT_SEC
         is Step.Work -> plan.setDurationSec
         is Step.BenchmarkTest, is Step.ComebackTest -> Benchmark.DURATION_SEC
         is Step.Rest -> when (step.kind) {
@@ -254,8 +261,8 @@ object SessionRunner {
         }
     }
 
-    /** Rest steps wait for the user; everything else runs on the clock. */
-    fun isTimed(step: Step): Boolean = step !is Step.Rest
+    /** Rests and the sit-down wait for the user; everything else runs on the clock. */
+    fun isTimed(step: Step): Boolean = step !is Step.Rest && step !is Step.SitDown
 
     /** BPM the metronome plays during [step]. */
     fun bpm(state: RunnerState, step: Step? = state.step): Int = when (step) {
@@ -267,7 +274,8 @@ object SessionRunner {
     }
 
     fun pattern(state: RunnerState, step: Step? = state.step): List<BarKind> = when (step) {
-        is Step.Warmup -> state.plan.warmup[step.index].bars.map { BarKind.EIGHTHS }
+        // One bar per squat (low accent); Hand–Foot is 16ths (high accent).
+        is Step.Warmup -> listOf(if (state.plan.warmup[step.index].kind == WarmupKind.SQUATS) BarKind.EIGHTHS else BarKind.SIXTEENTHS)
         is Step.Work -> Patterns.forDay(state.plan.dayType)
         is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.forDay(DayType.BENCHMARK)
         else -> emptyList()
@@ -357,17 +365,26 @@ object SessionRunner {
      * Resumes after an interruption: the interrupted set was never logged, so the
      * runner restarts the current step. With [rewarm] the warm-up is played again
      * right before the next set (after a rest that was in progress). If the
-     * interruption hit the warm-up itself, the warm-up simply starts over.
+     * interruption hit a warm-up (or a re-warm-up), that warm-up simply starts over.
+     * A snapshot from an older version gets today's warm-up in place of its own.
      */
     fun resume(state: RunnerState, rewarm: Boolean): RunnerState {
-        if (state.step is Step.Warmup) {
-            val first = state.steps.indexOfFirst { it is Step.Warmup }
-            return state.copy(index = first)
+        var at = state.index
+        while (at > 0 && state.steps.getOrNull(at)?.let(::isWarmup) == true && isWarmup(state.steps[at - 1])) at--
+        val done = refreshWarmups(state.plan, state.steps.take(at))
+        val s = state.copy(steps = done + refreshWarmups(state.plan, state.steps.drop(at)), index = done.size)
+        if (s.step?.let(::isWarmup) == true || !rewarm) return s
+        val next = (s.index until s.steps.size).firstOrNull { s.steps[it] !is Step.Rest } ?: return s
+        return s.copy(steps = s.steps.take(next) + warmupSteps(s.plan, rewarm = true) + s.steps.drop(next))
+    }
+
+    /** Every run of warm-up steps becomes the plan's current warm-up. */
+    private fun refreshWarmups(plan: SessionPlan, steps: List<Step>): List<Step> = steps.flatMapIndexed { i, step ->
+        when {
+            !isWarmup(step) -> listOf(step)
+            i > 0 && isWarmup(steps[i - 1]) -> emptyList()
+            else -> warmupSteps(plan, rewarm = (step as? Step.Warmup)?.rewarm ?: (step as Step.SitDown).rewarm)
         }
-        if (!rewarm) return state
-        val at = (state.index until state.steps.size).firstOrNull { state.steps[it] !is Step.Rest } ?: return state
-        val warm = state.plan.warmup.indices.map { Step.Warmup(it, rewarm = true) }
-        return state.copy(steps = state.steps.take(at) + warm + state.steps.drop(at))
     }
 
     fun toResult(state: RunnerState, date: java.time.LocalDate, partial: Boolean): SessionResult = SessionResult(

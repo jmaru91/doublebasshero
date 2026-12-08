@@ -125,13 +125,13 @@ class Metronome {
         return (b % 4).toInt() to (b / 4).toInt()
     }
 
-    /** 8th notes played since the pattern started (count-in excluded), or null: two per click. */
-    fun eighthPosition(): Long? {
+    /** 16th notes played since the pattern started (count-in excluded), or null: four per click. */
+    fun sixteenthPosition(): Long? {
         val g = grid ?: return null
         val t = track ?: return null
         val played = (t.playbackHeadPosition.toLong() and 0xffffffffL)
         val beats = (played - g.startFrame) / g.framesPerBeat - g.countInBeats
-        return if (beats < 0) null else (beats * 2).toLong()
+        return if (beats < 0) null else (beats * 4).toLong()
     }
 
     fun isCountingIn(): Boolean {

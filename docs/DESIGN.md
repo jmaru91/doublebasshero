@@ -2,7 +2,6 @@
 
 > Status: **v0.10** (implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
 > Open questions, when there are any, are listed in §9.
-> Clickable prototype: https://claude.ai/artifact/9gFGxDwm85pVo62A7tDXSv
 
 ---
 
@@ -119,49 +118,43 @@ Rest Mon + Fri   →   R  S  H  E  R  E  E
 
 ### 3.6 Session structure
 
-1. **Warm-up (~2 min):**
-   - Sticking RLRLRRRR LRLRLLLL, in **8th notes** (2 bars)
-   - Sticking RLRLRRRR RRRRRRRR LRLRLLLL LLLLLLLL, in **8th notes** (4 bars)
-   - Solo Leg, right foot only, in **8th notes**
-   - Solo Leg, left foot only, in **8th notes**
+1. **Warm-up (~5:30; ~3:30 in deload weeks and no-pedals mode):** squats away from the kit, then hands and feet together in 16ths.
 
-   **Solo Leg 1 and Solo Leg 2 alternate** from one training session to the next (by the number of sessions already done), so each day plays one of them: **16 bars on the right foot and 24 on the left** (Solo Leg 1: 4 / 6 passes; Solo Leg 2: 8 / 12 passes). Both days last the same.
-
-   The whole warm-up is in 8th notes: as written in 16ths it is too fast for a warm-up. Each written bar of 16ths becomes two bars of 8ths.
-
-   The other exercises in the PDF (Interval, Burst, Endurance) are dropped: the day types replace them.
-
-   **How it's played:**
-   - **Whole passes, never cut mid-pattern:** each Sticking repeats its pattern at least twice and for at least 8 bars (Sticking 1: 4 passes; Sticking 2: 2 passes); the day's Solo Leg plays 16 bars right, 24 left.
-   - **8th notes on quarter clicks:** the patterns are written and played in 8ths; the metronome plays quarters (accent on beat 1), so two notes per click. The highlighted note moves two steps per click.
-   - **Tempo (metronome, quarters):** Sticking 1 at 65% of the True BPM, Sticking 2 at 75%, Solo Leg at 85% for **both feet** (never below 40). At True BPM 117: 76 · 87 · 99 · 99.
-   - **Count-in:** one bar (4 clicks) before every exercise.
-   - **Count-in:** one bar of count-in before every exercise, so you switch pattern cleanly.
-   - **Weaker foot** (Settings: None / Left / Right): its Solo Leg gets one extra pass.
-   - Total, count-ins included: about 2:35 at True BPM 117, ~3:40–5 min at levels 1–3, ~1:40 at level 8 (180), ~1:20 at 220, the same on Solo Leg 1 and 2 days.
-
-   Each exercise is shown as **drum notation** on a 5-line staff: kick in the first space with stems down, 8th notes beamed in pairs (one pair per beat), 8th rests where the foot is silent, **R** or **L** under each note; on Solo Leg also hi-hat (x above the staff) and snare (third space) with stems up; and the note being played highlighted, following the metronome. Two bars per row. Patterns (transcribed from the PDF, checked by the user):
+   | # | Exercise | What | Metronome (quarters) | Length |
+   |---|---|---|---|---|
+   | 1 | **Squats** | 15 reps: 2 clicks down, 2 up (one bar per squat) | **60**, at every level | 1:00 |
+   | – | **Sit at the kit** | the app waits for **Ready** | — | — |
+   | 2 | **Hand–Foot 1** | 16ths: **right foot on the beat**, left hand on the snare in between | **True BPM** | 2:00 |
+   | 3 | **Hand–Foot 2** | 16ths: **right hand on the snare on the beat**, left foot in between | **True BPM** | 2:00 |
 
    ```
-   Sticking 1 (8ths) RL RL RR RR | LR LR LL LL
-   Sticking 2 (8ths) RL RL RR RR | RR RR RR RR | LR LR LL LL | LL LL LL LL
-   Solo Leg 1 (R)    RR R. RR R. | RR R. RR R. | RR RR R. .. | RR RR R. ..
-   Solo Leg 2 (R)    RR R. RR RR | .R R. RR R.
+   Hand–Foot 1   feet  R . R . R . R . | …    snare . L . L . L . L | …
+   Hand–Foot 2   feet  . L . L . L . L | …    snare R . R . R . R . | …
    ```
 
-   The left-foot version is the same with L. Solo Leg also shows the hands as written in the PDF (hi-hat in 8ths, snare on 2 and 4), stretched to the 8th-note version: hi-hat on every beat, snare on beat 3 of each bar.
+   - **Why at the True BPM:** each foot plays 8ths, as in the True BPM test, but for 2 minutes instead of 4 and with a hand in between: clearly lighter for the legs than the test, without tiring them before the sets.
+   - **Deload weeks and no-pedals mode** play the **floor version**: the same exercises, the foot tapping on the floor (toe taps, heel down), the hand on the snare or on the thigh, **1:00 per Hand–Foot at 85% of the True BPM** (at 117: 99). The deload is for recovery, and it works without a kit.
+   - **Whole bars, never cut mid-pattern:** each Hand–Foot plays the fewest whole bars that fill its time (2:00 at 117: 59 bars, 2:01).
+   - **Count-in:** one bar (4 clicks) before every exercise, so you switch pattern cleanly.
+   - **Sit at the kit** is a pause like a rest: nothing starts until you tap **Ready** (hint ~20 s). In the floor version it reads **Sit down**.
+   - **Same for every session with a warm-up:** normal sessions, deload, the boss fight, and the re-warm-up after an interruption (§6.3b). The placement test has none.
+   - Total: about **5:10 + the pause** at every level (Hand–Foot is timed), floor version about **3:10 + the pause**.
+
+   On screen: **Squats** shows a big **Down / Up** following the clicks and "Rep 3 of 15". **Hand–Foot** is shown as **drum notation**: one bar of 16ths on a 5-line staff, kick in the first space and snare in the third, one stem-up voice with the 16ths beamed by beat, **R** or **L** under each note (feet in their colour, hands in white), and the note being played highlighted, following the metronome (four per click), with "Bar 12 of 59".
+
+   The other exercises in the PDF (Sticking, Solo Leg, Interval, Burst, Endurance) are not used: the day types replace Interval, Burst and Endurance.
 2. **Exercises** in the level's order, Pedal Normal last, each played with the day type's pattern. Every day type, Endurance included, uses the level table's sets with a ramp (no single long set).
 3. **Rests** are a hint, not a timer: the app says "short rest" or "long rest", counts up the time, and the user taps **Ready** to go on. Nothing starts on its own.
 
-Rest lengths are derived from the reference session durations. All six durations match exactly with (the course's 2:20 warm-up is now measured in passes instead, about the same length):
+Rest lengths are derived from the reference session durations. All six durations match exactly with (the course's 2:20 warm-up; ours is the one above, ~5:30):
 
 | Block | Hint |
 |---|---|
-| Warm-up | ~2:20 |
+| Warm-up | ~2:20 in the course (ours: ~5:30, §3.6) |
 | Between sets of the same exercise | short, ~20 s (long on Speed days) |
 | Between exercises | long, ~3 min |
 
-Session duration is therefore an estimate (~37 min).
+Session duration is therefore an estimate (~40 min at level 4, warm-up included).
 
 ### 3.6b Starting BPMs
 
@@ -244,9 +237,9 @@ The weak spot is judged on all day types together, but an exercise already **at 
 
   | Levels | Boss fight | Length (ref.) |
   |---|---|---|
-  | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down · Pedal Normal, 4:00 each | ~2:35 warm-up + 16:00 + 3 long rests ≈ 27 min |
-  | 6–7 | Floor Elevated Taps · Pedal Elevated Taps · Pedal Normal, 4:00 each | ≈ 20 min |
-  | 8–9 | Pedal Normal, 4:00 | ≈ 6 min |
+  | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down · Pedal Normal, 4:00 each | ~5:30 warm-up + 16:00 + 3 long rests ≈ 30 min |
+  | 6–7 | Floor Elevated Taps · Pedal Elevated Taps · Pedal Normal, 4:00 each | ≈ 23 min |
+  | 8–9 | Pedal Normal, 4:00 | ≈ 10 min |
 
 - **After each exercise:** "Was your form clean for all 4 minutes?" **Yes** → long rest, then the next exercise. **No** → the fight is lost and the session ends there (going on can't level you up).
 - **All or nothing:** only a fight with every exercise clean counts. Exercises passed in a lost fight are not kept for the next one.
@@ -453,7 +446,7 @@ NotificationPrefs{ reminderTimeByWeekday[7], missedTime, perTypeEnabled{}, restC
 │                                  │
 │  ┌────────────────────────────┐  │
 │  │  ENDURANCE DAY             │  │
-│  │  4 exercises · 12 sets ~37'│  │
+│  │  4 exercises · 12 sets ~40'│  │
 │  │  Floor Hip   1×2'  116     │  │
 │  │  ...                       │  │
 │  │      [ ▶  START ]          │  │
@@ -505,19 +498,19 @@ Tapping any day of the week previews its session. Only today's session can be st
 
 **What is saved, and when.** The session is written to the database at every step boundary: each finished set (with its BPM), each rating, each ramp choice. A sudden shutdown loses at most the set being played. That set is **not counted**: it was not finished and not rated.
 
-**Before starting.** If the battery is below 20% and not charging, the app warns before the session starts ("Battery 15% · this session takes ~37 min. Plug in?"), with **Start anyway** and **Cancel**.
+**Before starting.** If the battery is below 20% and not charging, the app warns before the session starts ("Battery 15% · this session takes ~40 min. Plug in?"), with **Start anyway** and **Cancel**.
 
 **On reopening the app**, depending on how much time has passed:
 
 | Time since the interruption | What the app does |
 |---|---|
 | Same day, < 15 min | Card on Today: "Session interrupted at Floor Heel-Down, set 3/6." **Resume** restarts the interrupted set from the beginning, at the same BPM. Also **End and save** and **Discard** |
-| Same day, ≥ 15 min | Same card, but **Resume** first runs a short warm-up (the ~2 min warm-up) because the legs have gone cold, then restarts the interrupted set |
+| Same day, ≥ 15 min | Same card, but **Resume** first runs the warm-up again (§3.6, squats included) because the legs have gone cold, then restarts the interrupted set |
 | A later day | No resume: the day is over. The finished sets are saved automatically as a **partial** session on the original day, and Today shows a one-time notice ("Wednesday's session was interrupted: 7 of 12 sets saved") |
 
-- On a **Speed day**, the resume always includes the short warm-up: the point of Speed is starting fresh and properly warmed up.
+- On a **Speed day**, the resume always includes the warm-up: the point of Speed is starting fresh and properly warmed up.
 - A **benchmark** cannot be resumed: an interrupted test doesn't count, and it stays available on the next fresh day.
-- If the interruption hit the **warm-up**, resuming simply starts the warm-up over. If it hit a **rest**, the rest comes first and the re-warm-up goes right before the next set.
+- If the interruption hit the **warm-up** (or a re-warm-up), resuming simply starts that warm-up over; the sets already played are not played again. If it hit a **rest**, the rest comes first and the re-warm-up goes right before the next set.
 - If the user ignores the card and the day ends, the third row applies.
 
 ### 6.4 Session summary
@@ -569,7 +562,7 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 
 | Notification | When | Content / actions | Default |
 |---|---|---|---|
-| **Training reminder** | Training days, at that weekday's reminder time | "Endurance day · ~37 min · Pedal Normal starts at 112". Actions: **Start**, **Not today** (marks it skipped) | On |
+| **Training reminder** | Training days, at that weekday's reminder time | "Endurance day · ~40 min · Pedal Normal starts at 112". Actions: **Start**, **Not today** (marks it skipped) | On |
 | **Missed session** | Training day not done by the evening (default 21:00) | "No session yet today. There's still time." Actions: **Start**, **Not today**. The day only counts as skipped at midnight (or on **Not today**), so a late session at 22:00 still counts. The make-up suggestion comes the next morning, merged with that day's notification | On |
 | **Week review ready** | First day of the week, morning (merged with the reminder) | "3 start BPMs to change." Opens the review | On |
 | **Benchmark unlocked** | When the week review unlocks it | "Benchmark unlocked: Friday, 120 BPM." | On |
@@ -658,4 +651,4 @@ No backend: the app works fully offline.
 
 None right now.
 
-Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as hints, always long on Speed days; warm-up includes Solo Leg; Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00, end-of-rest cue on); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).
+Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as hints, always long on Speed days; warm-up = squats, then 2:00 + 2:00 of Hand–Foot 16ths at the True BPM (floor version, 1:00 + 1:00 at 85%, in deload weeks and no-pedals mode); Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00, end-of-rest cue on); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).

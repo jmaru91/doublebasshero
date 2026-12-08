@@ -52,6 +52,8 @@ import com.doublebasshero.engine.RestKind
 import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.Step
 import com.doublebasshero.engine.Warmup
+import com.doublebasshero.engine.WarmupExercise
+import com.doublebasshero.engine.WarmupKind
 import com.doublebasshero.session.LiveSession
 import com.doublebasshero.session.Outcome
 
@@ -74,13 +76,13 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
     val c = vm.controller
     // Beat position straight from the audio clock, refreshed every frame.
     var pos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var eighth by remember { mutableStateOf<Long?>(null) }
+    var sixteenth by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             withFrameNanos { }
             pos = c.metronome.position()
-            // Warm-up notation: 8th notes, two per quarter click.
-            eighth = c.metronome.eighthPosition()
+            // Warm-up: the squat's beat and the Hand–Foot 16th, four per quarter click.
+            sixteenth = c.metronome.sixteenthPosition()
         }
     }
     BackHandler { c.pauseForDialog(); confirmClose = true }
@@ -90,7 +92,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
     val dayColor = r.plan.dayType.color()
     val color = when (step) {
         is Step.Rest -> C.muted
-        is Step.Warmup -> C.warm
+        is Step.Warmup, is Step.SitDown -> C.warm
         else -> dayColor
     }
     val muted = c.metronome.muted
@@ -103,7 +105,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Hud(
                         when (step) {
-                            is Step.Warmup -> "Warm-up"
+                            is Step.Warmup, is Step.SitDown -> "Warm-up"
                             is Step.Rest -> "Rest"
                             is Step.BenchmarkTest -> if (step.exercise != null) "Boss fight" else "Benchmark"
                             is Step.ComebackTest -> "Comeback test"
@@ -123,7 +125,11 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 StepHeader(s, step)
-                if (step is Step.Rest) RestView(vm, s, step) else PlayView(s, step, color, pos, eighth)
+                when (step) {
+                    is Step.Rest -> RestView(vm, s, step)
+                    is Step.SitDown -> SitDownView(vm, s)
+                    else -> PlayView(s, step, color, pos, sixteenth)
+                }
             }
 
             Column(Modifier.fillMaxWidth().background(C.night).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -165,7 +171,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
 
 private fun nextLabel(s: LiveSession): String {
     val r = s.runner
-    val next = r.steps.drop(r.index + 1).firstOrNull { it !is Step.Rest } ?: return "Summary"
+    val next = r.steps.drop(r.index + 1).firstOrNull { SessionRunner.isTimed(it) } ?: return "Summary"
     return when (next) {
         is Step.Work -> "${next.exercise.title} · Set ${next.set}/${next.of}"
         is Step.Warmup -> r.plan.warmup[next.index].title
@@ -179,6 +185,7 @@ private fun nextLabel(s: LiveSession): String {
 private fun StepHeader(s: LiveSession, step: Step) {
     val (label, title, sub) = when (step) {
         is Step.Warmup -> s.runner.plan.warmup[step.index].let { ex -> Triple((if (step.rewarm) "Re-warm-up " else "") + "${step.index + 1}/${s.runner.plan.warmup.size}", ex.title, ex.subtitle) }
+        is Step.SitDown -> Triple(if (step.rewarm) "Re-warm-up" else "", Warmup.sitDownTitle(s.runner.plan.floorWarmup), "Squats done.")
         is Step.Work -> Triple("Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title, step.exercise.description)
         is Step.BenchmarkTest -> step.exercise?.let { Triple("Boss fight · Exercise ${step.index}/${step.count} · 4:00", it.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes") }
             ?: Triple("4:00 · non-stop 16ths", "Benchmark", "Clean form for all four minutes")
@@ -197,7 +204,7 @@ private fun StepHeader(s: LiveSession, step: Step) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, Int>?, eighth: Long?) {
+private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, Int>?, sixteenth: Long?) {
     val r = s.runner
     val bpm = SessionRunner.bpm(r)
     Row(verticalAlignment = Alignment.Bottom) {
@@ -205,7 +212,10 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
         HGap(8.dp)
         Column(Modifier.padding(bottom = 18.dp)) {
             Hud("BPM", 20.sp, C.muted)
-            if (step is Step.Warmup) Text("8ths: 2 notes per click", color = C.muted, fontSize = 12.sp)
+            if (step is Step.Warmup) Text(
+                if (r.plan.warmup[step.index].kind == WarmupKind.SQUATS) "1 squat per bar" else "16ths: 4 notes per click",
+                color = C.muted, fontSize = 12.sp,
+            )
         }
     }
     if (step is Step.Work) {
@@ -233,7 +243,10 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
         }
     }
     if (step is Step.Warmup) {
-        StepGrid(r.plan.warmup[step.index], if (active) eighth else null, r.plan.weakFoot)
+        val ex = r.plan.warmup[step.index]
+        val at = if (active) sixteenth else null
+        if (ex.kind == WarmupKind.SQUATS) SquatCue(r.plan.warmupBars(step.index), at, color)
+        else HandFootGrid(ex, r.plan.warmupBars(step.index), at)
     } else {
         val pattern = SessionRunner.pattern(r)
         val bar = if (active) pos!!.second else -1
@@ -252,23 +265,43 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
     }
 }
 
-/** Warm-up pattern as drum notation; the highlighted note follows the metronome. */
+/** Squats: one bar per rep, 2 clicks down and 2 up. [sixteenth] = position, null while counting in. */
 @Composable
-private fun StepGrid(ex: com.doublebasshero.engine.WarmupExercise, eighth: Long?, weakFoot: com.doublebasshero.engine.Foot?) {
-    val bars = ex.bars
-    val passes = ex.passes(weakFoot)
-    val activeBar = eighth?.let { ((it / 8) % bars.size).toInt() }
-    val activeCell = eighth?.let { (it % 8).toInt() }
-    val pass = eighth?.let { (it / (bars.size * 8L)).toInt() + 1 }?.coerceAtMost(passes)
+private fun SquatCue(reps: Int, sixteenth: Long?, color: Color) {
+    val beat = sixteenth?.let { it / 4 }
+    val rep = beat?.let { (it / 4).toInt() + 1 }?.coerceAtMost(reps)
+    val down = beat == null || beat % 4 < 2
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Label(if (rep == null) "$reps reps" else "Rep $rep of $reps")
+        Hud(if (beat == null) "Get ready" else if (down) "Down" else "Up", 56.sp, if (beat == null) C.dim else color, italic = true)
+    }
+}
+
+/** Hand–Foot as drum notation; the highlighted 16th follows the metronome. */
+@Composable
+private fun HandFootGrid(ex: WarmupExercise, bars: Int, sixteenth: Long?) {
+    val bar = sixteenth?.let { (it / 16).toInt() + 1 }?.coerceAtMost(bars)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label(if (pass == null) "$passes passes" else "Pass $pass of $passes", Modifier.align(Alignment.CenterHorizontally))
-        WarmupNotation(ex, activeBar, activeCell)
+        Label(if (bar == null) "$bars bars" else "Bar $bar of $bars", Modifier.align(Alignment.CenterHorizontally))
+        HandFootNotation(ex, sixteenth?.let { (it % 16).toInt() })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-            Legend(C.speed, "R right foot")
-            Legend(C.left, "L left foot")
-            if (ex.hats != null) Text("x hi-hat · ● snare", color = C.muted, fontSize = 12.sp)
+            if ('R' in ex.feet) Legend(C.speed, "R right foot") else Legend(C.left, "L left foot")
+            Legend(C.textSoft, "${if ('R' in ex.snare) "R right" else "L left"} hand · snare")
         }
     }
+}
+
+/** After the squats: nothing starts until Ready. */
+@Composable
+private fun SitDownView(vm: AppViewModel, s: LiveSession) {
+    val r = s.runner
+    val next = r.steps.drop(r.index + 1).firstOrNull { it is Step.Warmup } as? Step.Warmup
+    Body(
+        (next?.let { "${r.plan.warmup[it.index].title} at ${r.plan.warmupBpm(it.index)} BPM. " } ?: "") + "Tap Ready when you're set.",
+        color = C.muted, align = TextAlign.Center,
+    )
+    Body("Waiting · ${mmss(s.elapsedMs / 1000)}", color = C.muted, size = 13.sp, align = TextAlign.Center)
+    PrimaryButton("Ready", { vm.controller.advance() }, color = C.text)
 }
 
 @Composable

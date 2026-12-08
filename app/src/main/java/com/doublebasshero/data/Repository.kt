@@ -240,11 +240,11 @@ class Repository(private val dao: TrainingDao) {
         dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks), benchmarkUnlocked = false))
     }
 
-    /** Comeback tests played on [date]: passed → up one level; not passed (or unanswered) → locks again. */
-    suspend fun applyComebacks(results: Map<Exercise, Boolean>, date: LocalDate) {
+    /** Comeback tests just played: passed → up one level; not passed (or unanswered) → locks again. */
+    suspend fun applyComebacks(results: Map<Exercise, Boolean>) {
         if (results.isEmpty()) return
         val p = profileNow()
-        val stepBacks = results.entries.fold(StepBacks.decode(p.stepBacks)) { sb, (ex, ok) -> StepBacks.afterComeback(ex, ok, sb, date) }
+        val stepBacks = results.entries.fold(StepBacks.decode(p.stepBacks)) { sb, (ex, ok) -> StepBacks.afterComeback(ex, ok, sb) }
         dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks)))
     }
 

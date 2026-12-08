@@ -35,13 +35,16 @@ object StepBacks {
         return DayType.PROGRESSING.associate { StartKey(ex, it) to start }
     }
 
-    /** Passed: up one level (back with the others at 0). Either way the test locks again. */
-    fun afterComeback(ex: Exercise, passed: Boolean, stepBacks: Map<Exercise, StepBack>, today: LocalDate): Map<Exercise, StepBack> {
+    /**
+     * Passed: up one level (back with the others at 0). Either way the test locks again.
+     * [StepBack.since] stays: results since the step back are below the new cap and keep counting.
+     */
+    fun afterComeback(ex: Exercise, passed: Boolean, stepBacks: Map<Exercise, StepBack>): Map<Exercise, StepBack> {
         val sb = stepBacks[ex] ?: return stepBacks
         return when {
             !passed -> stepBacks + (ex to sb.copy(comebackUnlocked = false))
             sb.levels <= 1 -> stepBacks - ex
-            else -> stepBacks + (ex to StepBack(sb.levels - 1, today))
+            else -> stepBacks + (ex to sb.copy(levels = sb.levels - 1, comebackUnlocked = false))
         }
     }
 

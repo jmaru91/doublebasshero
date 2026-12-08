@@ -129,7 +129,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ResumeAction.SAVE_PARTIAL -> {
                 if (runner.setsDone == 0) repo.deleteSession(e.id)
                 else repo.saveInProgress(e.copy(status = SessionStatus.PARTIAL, snapshot = null))
-                repo.applyComebacks(SessionRunner.comebackResults(runner), LocalDate.ofEpochDay(e.date))
+                repo.applyComebacks(SessionRunner.comebackResults(runner))
                 if (runner.setsDone > 0) {
                     repo.setNotice("${e.date.let { LocalDate.ofEpochDay(it).dayOfWeek.name.lowercase().replaceFirstChar { c -> c.uppercase() } }}'s session was interrupted: ${runner.setsDone} of ${runner.setsTotal} sets saved as a partial session.")
                 }
@@ -169,7 +169,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val runner = decodeRunner(e.snapshot ?: "")
         if (runner == null || runner.setsDone == 0) repo.deleteSession(e.id)
         else repo.saveInProgress(e.copy(status = SessionStatus.PARTIAL, snapshot = null))
-        runner?.let { repo.applyComebacks(SessionRunner.comebackResults(it), LocalDate.ofEpochDay(e.date)) }
+        runner?.let { repo.applyComebacks(SessionRunner.comebackResults(it)) }
         interrupted.value = null
     }
 

@@ -40,9 +40,19 @@ class StepBackTest {
 
     @Test fun `comeback passed moves up one level, failed stays`() {
         val two = mapOf(hd to StepBack(2, day, true))
-        assertEquals(mapOf(hd to StepBack(1, day.plusDays(9), false)), StepBacks.afterComeback(hd, true, two, day.plusDays(9)))
-        assertEquals(emptyMap(), StepBacks.afterComeback(hd, true, mapOf(hd to StepBack(1, day, true)), day))
-        assertEquals(mapOf(hd to StepBack(2, day, false)), StepBacks.afterComeback(hd, false, two, day.plusDays(9)))
+        assertEquals(mapOf(hd to StepBack(1, day, false)), StepBacks.afterComeback(hd, true, two), "results since the step back keep counting")
+        assertEquals(emptyMap(), StepBacks.afterComeback(hd, true, mapOf(hd to StepBack(1, day, true))))
+        assertEquals(mapOf(hd to StepBack(2, day, false)), StepBacks.afterComeback(hd, false, two))
+    }
+
+    @Test fun `week review after a passed comeback counts the week's earlier sessions`() {
+        val three = mapOf(hd to StepBack(3, day, true)) // level 1, cap 69
+        val week = listOf(1, 2, 3).map { d -> session(day.plusDays(d.toLong()), DayType.SPEED) { if (it == hd) clean(60, 64, 69) else clean(115, 117, 119) } }
+        val after = StepBacks.afterComeback(hd, true, three) // level 2, cap 79
+        val starts = mapOf(StartKey(hd, DayType.SPEED) to 60)
+        val rec = WeeklyReview.recommend(l4, 100, starts, week, after).first { it.exercise == hd && it.dayType == DayType.SPEED }
+        assertEquals(ReviewReason.AllClean(3), rec.reason)
+        assertEquals(64, rec.to(StepBacks.cap(l4, hd, after)))
     }
 
     @Test fun `encode and decode`() {

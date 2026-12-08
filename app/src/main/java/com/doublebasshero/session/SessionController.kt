@@ -294,7 +294,7 @@ class SessionController(
         scope.launch {
             if (partial && s.runner.setsDone == 0) repo.deleteSession(s.sessionId)
             else repo.saveInProgress(entity(s.runner, s.date, s.startedAt, s.sessionId, status))
-            repo.applyComebacks(SessionRunner.comebackResults(s.runner), s.date)
+            repo.applyComebacks(SessionRunner.comebackResults(s.runner))
         }
     }
 

@@ -35,6 +35,10 @@ object StepBacks {
         return DayType.PROGRESSING.associate { StartKey(ex, it) to start }
     }
 
+    /** After a passed comeback ([stepBacks] already moved up), every day type starts at the test's BPM: the new level's minimum. */
+    fun startBpmsAfterComeback(level: Level, ex: Exercise, stepBacks: Map<Exercise, StepBack>): Map<StartKey, Int> =
+        startBpmsAfterStepBack(level, ex, stepBacks)
+
     /**
      * Passed: up one level (back with the others at 0). Either way the test locks again.
      * [StepBack.since] stays: results since the step back are below the new cap and keep counting.

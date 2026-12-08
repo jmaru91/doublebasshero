@@ -249,10 +249,10 @@ private val guideSections = listOf(
     },
     Section("Step back and comeback test", C.endurance) {
         Body("If one exercise doesn't hold at your level's speed, step it back one level from the Levels map. Only that exercise moves; the others stay.")
-        Body("It starts at the lower level's bottom BPM and gets that level's cap. When it reaches its cap on Endurance days, clean, a comeback test unlocks: in that day's session its sets are replaced by 4:00 of non-stop 16ths at its cap + 1. Pass it and it moves up one level. The boss fight stays locked while any exercise is stepped back.")
+        Body("It starts at the lower level's bottom BPM and gets that level's cap. When it reaches its cap on Endurance days, clean, a comeback test unlocks: in that day's session its sets are replaced by 4:00 of non-stop 16ths at its cap + 1. Pass it and it moves up one level, starting again from the test's BPM. The boss fight stays locked while any exercise is stepped back.")
         Example(
             "Level 4, Floor Heel-Down falls apart at 100–105. Step it back → level 3: starts at 80, cap 99.",
-            "Clean at 99 on Endurance days → comeback test at 100. Passed → back at level 4, cap 119.",
+            "Clean at 99 on Endurance days → comeback test at 100. Passed → back at level 4: start BPMs 100, cap 119.",
         )
     },
     Section("Cycle and deload", C.rest) {

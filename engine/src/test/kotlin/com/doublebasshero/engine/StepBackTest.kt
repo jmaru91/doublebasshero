@@ -45,6 +45,14 @@ class StepBackTest {
         assertEquals(mapOf(hd to StepBack(2, day, false)), StepBacks.afterComeback(hd, false, two))
     }
 
+    @Test fun `comeback passed starts again from the test's BPM`() {
+        val three = mapOf(hd to StepBack(3, day, true)) // level 1: test at 70
+        val up = StepBacks.afterComeback(hd, true, three)
+        assertEquals(DayType.PROGRESSING.associate { StartKey(hd, it) to 70 }, StepBacks.startBpmsAfterComeback(l4, hd, up))
+        val back = StepBacks.afterComeback(hd, true, mapOf(hd to StepBack(1, day, true))) // level 3: test at 100
+        assertEquals(DayType.PROGRESSING.associate { StartKey(hd, it) to 100 }, StepBacks.startBpmsAfterComeback(l4, hd, back))
+    }
+
     @Test fun `week review after a passed comeback counts the week's earlier sessions`() {
         val three = mapOf(hd to StepBack(3, day, true)) // level 1, cap 69
         val week = listOf(1, 2, 3).map { d -> session(day.plusDays(d.toLong()), DayType.SPEED) { if (it == hd) clean(60, 64, 69) else clean(115, 117, 119) } }

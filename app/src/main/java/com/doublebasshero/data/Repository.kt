@@ -240,11 +240,14 @@ class Repository(private val dao: TrainingDao) {
         dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks), benchmarkUnlocked = false))
     }
 
-    /** Comeback tests just played: passed → up one level; not passed (or unanswered) → locks again. */
+    /** Comeback tests just played: passed → up one level, starting at the test's BPM; not passed (or unanswered) → locks again. */
     suspend fun applyComebacks(results: Map<Exercise, Boolean>) {
         if (results.isEmpty()) return
         val p = profileNow()
+        val level = Levels.forTrueBpm(p.trueBpm)
         val stepBacks = results.entries.fold(StepBacks.decode(p.stepBacks)) { sb, (ex, ok) -> StepBacks.afterComeback(ex, ok, sb) }
+        val starts = results.filterValues { it }.keys.flatMap { ex -> StepBacks.startBpmsAfterComeback(level, ex, stepBacks).entries }
+        dao.saveStartBpms(starts.map { (k, v) -> StartBpmEntity(k.exercise.name, k.dayType.name, v) })
         dao.saveProfile(p.copy(stepBacks = StepBacks.encode(stepBacks)))
     }
 

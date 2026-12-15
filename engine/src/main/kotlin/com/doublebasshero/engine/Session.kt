@@ -323,9 +323,16 @@ object SessionRunner {
     fun bossWon(state: RunnerState): Boolean =
         state.plan.isBenchmark && state.plan.exercises.isNotEmpty() && state.plan.exercises.all { state.tests[it.exercise] == true }
 
+    /** The current rest asks to rate the set just played: never after a 4:00 test, nor in deload weeks (§3.12). */
+    fun asksRating(state: RunnerState): Boolean {
+        val step = state.step as? Step.Rest ?: return false
+        return !step.test && !state.plan.deload
+    }
+
     /** Rates the set just played; on a between-sets rest the rating sets the next BPM. */
     fun rate(state: RunnerState, rating: FormRating): RunnerState {
-        val step = state.step as? Step.Rest ?: return state
+        if (!asksRating(state)) return state
+        val step = state.step as Step.Rest
         val ex = step.ratedExercise
         val log = state.sets[ex] ?: return state
         val sets = state.sets + (ex to log.dropLast(1) + log.last().copy(rating = rating))

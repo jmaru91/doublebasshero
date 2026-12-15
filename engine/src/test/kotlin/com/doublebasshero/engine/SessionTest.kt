@@ -92,6 +92,18 @@ class SessionTest {
         assertTrue(rests.all { it.nextSetOf == null })
     }
 
+    @Test fun `deload sets are not rated`() {
+        var st = SessionRunner.start(plan(deload = true))
+        while (st.step !is Step.Rest) st = SessionRunner.advance(st)
+        assertFalse(SessionRunner.asksRating(st))
+        st = SessionRunner.rate(st, FormRating.BROKEN)
+        assertNull(SessionRunner.pendingRating(st), "a rating sent anyway (e.g. from the notification) is ignored")
+
+        var normal = SessionRunner.start(plan())
+        while (normal.step !is Step.Rest) normal = SessionRunner.advance(normal)
+        assertTrue(SessionRunner.asksRating(normal))
+    }
+
     @Test fun `speed days rest long between sets`() {
         val rests = SessionRunner.steps(plan(DayType.SPEED)).filterIsInstance<Step.Rest>()
         assertTrue(rests.none { it.kind == RestKind.SHORT })

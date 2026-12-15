@@ -171,7 +171,7 @@ class SessionService : LifecycleService() {
                     b.setContentTitle(if (answer == true) "Clean · next: ${nextTitle(r)}" else "Not clean · next: ${nextTitle(r)}")
                     b.setContentText(resting)
                     b.addAction(0, "Ready", action(ACTION_READY))
-                } else if (rated == null) {
+                } else if (rated == null && SessionRunner.asksRating(r)) {
                     val set = r.sets[step.ratedExercise]?.lastOrNull()
                     b.setContentTitle("$restName · rate your set")
                     b.setContentText("${step.ratedExercise.title} · ${set?.bpm ?: ""} BPM · $resting")
@@ -180,7 +180,7 @@ class SessionService : LifecycleService() {
                     b.addAction(0, "Broken", action(ACTION_BROKEN))
                 } else if (step.kind == RestKind.FINAL) {
                     b.setContentTitle("Session done")
-                    b.setContentText("Last set rated ${rated.title.lowercase()}. Open the app for your summary.")
+                    b.setContentText((rated?.let { "Last set rated ${it.title.lowercase()}. " } ?: "") + "Open the app for your summary.")
                     b.addAction(0, "Finish", action(ACTION_READY))
                 } else if (step.nextSetOf != null) {
                     b.setContentTitle("Next set: ${SessionRunner.nextBpm(r)} BPM")

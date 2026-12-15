@@ -42,6 +42,15 @@ class CalendarTest {
         assertEquals(DayState.REST, c.day(LocalDate.of(2026, 10, 1)).state, "before the program")
     }
 
+    @Test fun `deload sessions don't count toward the two-week form`() {
+        val deload = SavedSession(
+            slot = DayType.ENDURANCE,
+            result = SessionResult(LocalDate.of(2026, 10, 12), DayType.ENDURANCE, 4, true, false, listOf(ExerciseResult(Exercise.FLOOR_HIP, List(4) { SetResult(112, FormRating.BROKEN) }))),
+        )
+        val recent = cal(sessions = thisWeek + deload).recentRatings()
+        assertEquals(List(4) { FormRating.CLEAN }, recent[Exercise.FLOOR_HIP])
+    }
+
     @Test fun `next week is a deload`() {
         val c = cal()
         assertTrue(c.day(LocalDate.of(2026, 10, 28)).deload)

@@ -338,7 +338,7 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
         }
     }
     val set = r.sets[step.ratedExercise]?.lastOrNull()
-    if (set != null && !step.test) {
+    if (set != null && SessionRunner.asksRating(r)) {
         val rating = set.rating
         Card {
             Text("How was that set?  ", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -427,7 +427,10 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
             val minutes = (System.currentTimeMillis() - s.startedAt) / 60000
             Body("$minutes min · ${r.setsDone}${if (partial) " of ${r.setsTotal}" else ""} sets · LV ${r.plan.level}", color = C.muted)
         }
-        Body("Each exercise's rating is the average of its sets. It feeds next week's review, where the app recommends your new start BPMs.")
+        Body(
+            if (r.plan.deload) "Deload sessions aren't rated: they're for recovery, and they don't count toward the week review or your form."
+            else "Each exercise's rating is the average of its sets. It feeds next week's review, where the app recommends your new start BPMs.",
+        )
         val comebacks = SessionRunner.comebackResults(r)
         r.plan.exercises.forEach { pe ->
             comebacks[pe.exercise]?.let { passed ->
@@ -448,7 +451,7 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
             Card {
                 Row {
                     Text(pe.exercise.title, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text((rating?.title ?: "Not rated").uppercase(), style = hud(16.sp, color = rating?.color() ?: C.muted))
+                    if (!r.plan.deload) Text((rating?.title ?: "Not rated").uppercase(), style = hud(16.sp, color = rating?.color() ?: C.muted))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     sets.forEach { Chip("${it.bpm}", it.rating?.color() ?: C.faint, size = 16.sp) }

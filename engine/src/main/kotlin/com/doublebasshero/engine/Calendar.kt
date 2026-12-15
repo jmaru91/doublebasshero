@@ -156,9 +156,9 @@ class TrainingCalendar(
     fun sessionsIn(weekStart: LocalDate): List<SessionResult> =
         history.filter { it.date >= weekStart && it.date < weekStart.plusWeeks(1) }
 
-    /** Ratings of the last two weeks, per exercise, for weakness balancing. */
+    /** Ratings of the last two weeks, per exercise, for weakness balancing. Deload sessions don't count (§3.12). */
     fun recentRatings(): Map<Exercise, List<FormRating>> =
-        history.filter { it.date >= today.minusDays(14) && it.level == level.number }
+        history.filter { it.date >= today.minusDays(14) && it.level == level.number && !it.deload }
             .flatMap { it.exercises }
             .groupBy({ it.exercise }, { r -> r.sets.mapNotNull { it.rating } })
             .mapValues { (_, v) -> v.flatten() }

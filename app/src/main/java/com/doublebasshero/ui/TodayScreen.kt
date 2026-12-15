@@ -404,7 +404,7 @@ fun SessionRows(s: SavedSession) {
                 Row {
                     Text(x.exercise.title, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     val rt = x.rating
-                    Text((rt?.title ?: "Not rated").uppercase(), style = hud(13.sp, FontWeight.Bold, rt?.color() ?: C.muted))
+                    if (!r.deload) Text((rt?.title ?: "Not rated").uppercase(), style = hud(13.sp, FontWeight.Bold, rt?.color() ?: C.muted))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     x.sets.forEach { set -> Chip("${set.bpm}", set.rating?.color() ?: C.faint) }

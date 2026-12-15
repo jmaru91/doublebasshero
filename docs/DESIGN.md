@@ -280,7 +280,7 @@ When one exercise doesn't hold at the level's speed (e.g. Floor Heel-Down at 100
 ### 3.12 Training cycle (managed by the app)
 
 - **3 hard weeks, then 1 deload week**, repeating. The app tracks where the user is in the cycle and shows it ("Week 2 of 3").
-- **Deload week:** same days, **floor exercises only** (no pedals: the no-pedals exercises and sets of §3.13b), half the sets per exercise (rounded up), every set at the start BPM (no ramp), no week review afterwards (start BPMs carry over), no benchmark. The user can switch it to a full rest week.
+- **Deload week:** same days, **floor exercises only** (no pedals: the no-pedals exercises and sets of §3.13b), half the sets per exercise (rounded up), every set at the start BPM (no ramp), **no form rating** (the rest screen asks nothing, and deload sessions are left out of the last two weeks' form used by weakness balancing, §4.2), no week review afterwards (start BPMs carry over), no benchmark. The user can switch it to a full rest week.
 
   | Levels | Deload session |
   |---|---|
@@ -379,7 +379,7 @@ session(date):
 
 ### 4.2 Weakness balancing (proposal)
 
-- Each exercise has a **form score**: the moving average of its last N ratings.
+- Each exercise has a **form score**: the average of its ratings over the last two weeks at the current level (deload sessions are not rated and don't count).
 - The session's total set count stays constant (Lvl 1 = 12 sets).
 - The weakest exercise can reach 2× its base sets; sets are taken from the strongest, never below 1.
 - **Pedal Normal** never drops below its base sets.
@@ -482,7 +482,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 - The accent also tells the bar type without looking: a high accent opens a bar of 16ths, a lower accent opens a bar of 8ths or a rest bar (Speed and Hybrid days).
 - The metronome keeps counting quarters through the rest bars.
 - **Rest screen:** "Short rest" or "Long rest", the time spent resting, and a **Ready** button.
-  - After every set: rate the set's form (**Clean / Shaky / Broken**).
+  - After every set: rate the set's form (**Clean / Shaky / Broken**). Not in deload weeks (§3.12).
   - Between sets of the same exercise: the next set's BPM, set by the rating (shown, not chosen).
 - **Leaving a session never loses work silently.** The close button (and Android's back gesture) pauses the session and asks:
   - **Keep going** (default);
@@ -515,7 +515,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 
 ### 6.4 Session summary
 
-- Total time, sets completed, the BPM of every set per exercise, form ratings (editable).
+- Total time, sets completed, the BPM of every set per exercise, form ratings (editable; none in deload weeks).
 - No BPM decisions here: the session feeds the week review.
 
 ### 6.4b Week review

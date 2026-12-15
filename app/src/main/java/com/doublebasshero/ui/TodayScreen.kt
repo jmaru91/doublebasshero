@@ -61,7 +61,8 @@ fun tileLook(info: DayInfo, makeupPending: Boolean): TileLook {
         !info.inProgram -> TileLook("", Color.Transparent, C.faint, C.line, false)
         info.state == DayState.SKIPPED -> TileLook("✕", C.restTile, C.dim, C.lineStrong, false, 0.75f)
         info.state == DayState.UNAVAILABLE -> TileLook("—", C.restTile, C.dim, C.lineStrong, false)
-        info.session != null -> TileLook("${info.type.letter}", c, C.ink, c, false)
+        // A done deload day keeps its dashes, dark on the filled tile.
+        info.session != null -> TileLook("${info.type.letter}", c, C.ink, if (info.deload) C.ink else c, info.deload)
         info.type == DayType.REST -> TileLook("R", C.restTile, Color(0xFFC9C3B3), C.lineStrong, false)
         else -> TileLook("${info.type.letter}", Color.Transparent, c, c, info.deload || (info.state == DayState.MAKEUP && makeupPending))
     }

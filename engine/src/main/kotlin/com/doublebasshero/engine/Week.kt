@@ -51,8 +51,13 @@ object WeekPlanner {
      * - Days before [todayIndex] without a session were missed: they count as rest.
      * - [skipped] and [unavailable] days count as rest too.
      * - If a usual day off could replace a lost session (keeping at least 2 rest
-     *   days), it is offered as a make-up day. [makeupAccepted] null = still to be
-     *   decided (shown tentatively), true = included, false = declined.
+     *   days), it is offered as a make-up day: among the days off, the ones that
+     *   best keep Speed after a rest day and Speed → Hybrid → Endurance on
+     *   consecutive days (ties: the earliest). [makeupAccepted] null = still to be
+     *   decided (shown tentatively), true = included, false = declined. The answer
+     *   holds for the days in [makeupAnsweredFor]: if other days are offered now,
+     *   the user is asked again (null = an answer from before days were stored: it holds).
+     * - [restBefore]: the day before this week (last Sunday) was not a training day.
      * - If the week still can't hold every session, sessions are dropped by
      *   priority (see [dropOne]).
      *
@@ -68,6 +73,8 @@ object WeekPlanner {
         unavailable: Set<Int> = emptySet(),
         makeupAccepted: Boolean? = null,
         firstDayIndex: Int = 0,
+        restBefore: Boolean = base[6] == DayType.REST,
+        makeupAnsweredFor: Set<Int>? = null,
     ): WeekPlan {
         require(base.size == 7)
         val days = arrayOfNulls<PlannedDay>(7)
@@ -94,22 +101,54 @@ object WeekPlanner {
         val offFree = free.filter { base[it] == DayType.REST }
         val extraAllowed = maxOf(0, restCount + offFree.size - 2)
         val short = maxOf(0, needed.size - trainingFree.size)
-        val candidates = offFree.take(minOf(extraAllowed, short))
-        val makeup = if (makeupAccepted == false) emptyList() else candidates
-        val slots = (trainingFree + makeup).sorted()
-        while (needed.size > slots.size) dropOne(needed)
-        slots.forEachIndexed { j, d ->
-            days[d] = PlannedDay(needed[j], if (d in makeup) DayState.MAKEUP else DayState.PLANNED)
+        val fixed = days.map { it?.type }
+        // maxBy keeps the first of equal scores: combinations come earliest first.
+        val candidates = combinations(offFree, minOf(extraAllowed, short, offFree.size))
+            .maxBy { order(fill(fixed, trainingFree + it, needed), restBefore) }
+        val answer = makeupAccepted.takeIf { makeupAnsweredFor == null || makeupAnsweredFor == candidates.toSet() }
+        val makeup = if (answer == false) emptyList() else candidates
+        val planned = fill(fixed, trainingFree + makeup, needed)
+        for (i in free) {
+            days[i] = when {
+                planned[i] == DayType.REST -> PlannedDay(DayType.REST, DayState.REST)
+                i in makeup -> PlannedDay(planned[i], DayState.MAKEUP)
+                else -> PlannedDay(planned[i], DayState.PLANNED)
+            }
         }
-        for (i in free) if (days[i] == null) days[i] = PlannedDay(DayType.REST, DayState.REST)
         val list = days.map { it!! }
         return WeekPlan(
             days = list,
             makeupCandidates = candidates,
-            makeupPending = candidates.isNotEmpty() && makeupAccepted == null,
+            makeupPending = candidates.isNotEmpty() && answer == null,
             sessionCount = list.count { it.type.isTraining },
         )
     }
+
+    /** The week with the [needed] sessions on [slots] (dropped by priority if they don't fit); other free days rest. */
+    private fun fill(fixed: List<DayType?>, slots: List<Int>, needed: List<DayType>): List<DayType> {
+        val left = needed.toMutableList()
+        val sorted = slots.sorted()
+        while (left.size > sorted.size) dropOne(left)
+        val week = fixed.map { it ?: DayType.REST }.toMutableList()
+        sorted.forEachIndexed { j, d -> week[d] = left[j] }
+        return week
+    }
+
+    /** How well a week keeps the order: Speed after a rest day, then Hybrid, then Endurance, on consecutive days. */
+    private fun order(week: List<DayType>, restBefore: Boolean): Int {
+        val s = week.indexOfFirst { it == DayType.SPEED || it == DayType.BENCHMARK }
+        val h = week.indexOf(DayType.HYBRID)
+        var score = 0
+        if (s >= 0 && (if (s == 0) restBefore else !week[s - 1].isTraining)) score++
+        if (s >= 0 && h == s + 1) score++
+        if (h >= 0 && week.getOrNull(h + 1) == DayType.ENDURANCE) score++
+        return score
+    }
+
+    /** Every way to pick [k] of [items], in order (earliest first). */
+    private fun combinations(items: List<Int>, k: Int): List<List<Int>> =
+        if (k == 0) listOf(emptyList())
+        else items.indices.flatMap { i -> combinations(items.drop(i + 1), k - 1).map { listOf(items[i]) + it } }
 }
 
 enum class DayState { DONE, SKIPPED, UNAVAILABLE, REST, PLANNED, MAKEUP }

@@ -11,6 +11,8 @@ data class WeekOverrides(
     val skipped: Set<LocalDate> = emptySet(),
     val unavailable: Set<LocalDate> = emptySet(),
     val makeupAccepted: Boolean? = null,
+    /** The make-up days [makeupAccepted] answered; null = not stored (older answers). */
+    val makeupDays: Set<LocalDate>? = null,
 )
 
 data class Profile(
@@ -83,6 +85,9 @@ class TrainingCalendar(
             // The first, partial week keeps the usual days off: no make-up offers.
             makeupAccepted = ov?.makeupAccepted ?: if (weekStart == profile.programStart.weekStart()) false else null,
             firstDayIndex = first,
+            // Last Sunday is known once it's past: rest unless a session was saved.
+            restBefore = if (weekStart <= thisWeek) weekStart.minusDays(1) !in byDate else basePlan[6] == DayType.REST,
+            makeupAnsweredFor = ov?.makeupDays?.map { it.dayIndex() }?.toSet(),
         )
     }
 

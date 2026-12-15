@@ -62,6 +62,29 @@ class WeekPlannerTest {
         assertEquals(DayState.SKIPPED, p.days[0].state)
     }
 
+    private val monFri = WeekPlanner.recommend(setOf(0, 4)) // R S H E R E E
+
+    @Test fun `the make-up day is the one that keeps the week's order`() {
+        // Can't train on Tuesday, asked on Monday after training on Sunday: Monday would put
+        // Speed right after a training day and split Speed from Hybrid; Friday keeps both rules.
+        val p = WeekPlanner.replan(monFri, todayIndex = 0, done = emptyMap(), unavailable = setOf(1), restBefore = false)
+        assertEquals(listOf(4), p.makeupCandidates)
+        assertEquals("RRSHEEE", letters(p))
+    }
+
+    @Test fun `a no to one make-up day doesn't decline another`() {
+        val p = WeekPlanner.replan(monFri, todayIndex = 1, done = emptyMap(), unavailable = setOf(1), makeupAccepted = false, makeupAnsweredFor = setOf(0))
+        assertEquals(listOf(4), p.makeupCandidates)
+        assertTrue(p.makeupPending, "Friday wasn't offered when the user said no")
+        assertEquals("RRSHEEE", letters(p))
+    }
+
+    @Test fun `a no to the same make-up day sticks`() {
+        val p = WeekPlanner.replan(monFri, todayIndex = 1, done = emptyMap(), unavailable = setOf(1), makeupAccepted = false, makeupAnsweredFor = setOf(4))
+        assertFalse(p.makeupPending)
+        assertEquals(4, p.sessionCount)
+    }
+
     @Test fun `busy week drops Endurance, then Speed, then Hybrid`() {
         fun weekWith(unavailable: Set<Int>) =
             letters(WeekPlanner.replan(ideal, 0, emptyMap(), unavailable = unavailable, makeupAccepted = false).days.map { it.type }.filter { it.isTraining })

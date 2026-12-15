@@ -42,6 +42,16 @@ class CalendarTest {
         assertEquals(DayState.REST, c.day(LocalDate.of(2026, 10, 1)).state, "before the program")
     }
 
+    @Test fun `a make-up declined for Monday is asked again for Friday`() {
+        val tue = LocalDate.of(2026, 12, 15)
+        val p = profile.copy(restDays = setOf(0, 4), programStart = LocalDate.of(2026, 11, 2), cycleStart = LocalDate.of(2026, 12, 14))
+        val lastSunday = saved(LocalDate.of(2026, 12, 13), DayType.ENDURANCE)
+        val ov = WeekOverrides(tue.weekStart(), unavailable = setOf(tue), makeupAccepted = false, makeupDays = setOf(LocalDate.of(2026, 12, 14)))
+        val week = TrainingCalendar(tue, p, listOf(lastSunday), ov).currentWeek
+        assertEquals(listOf(4), week.makeupCandidates)
+        assertTrue(week.makeupPending)
+    }
+
     @Test fun `deload sessions don't count toward the two-week form`() {
         val deload = SavedSession(
             slot = DayType.ENDURANCE,

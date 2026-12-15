@@ -301,6 +301,16 @@ A day the user did not train **counts as a rest day**. Because a skip is an extr
   Skip Wed      S  H  R  E  E  E  R    ← suggests training on Thu instead
   ```
 
+- **Which day off.** When more than one usual day off could take the make-up, the app suggests the one that best keeps the week's order: Speed right after a rest day, then Speed → Hybrid → Endurance on consecutive days. On a tie, the earliest. Example, usual days off Mon and Fri, Sunday trained, Tue marked "can't train" on Monday:
+
+  ```
+  Planned            R  S  H  E  R  E  E
+  Make-up on Mon     S  R  H  E  R  E  E   ← Speed right after Sunday's session, Speed and Hybrid split
+  Make-up on Fri     R  R  S  H  E  E  E   ← suggested
+  ```
+
+- **The answer is for the days suggested.** Yes or No holds for those days only. If the suggestion changes later (the suggested day has passed, or another day is marked "can't train"), the app asks again: a No to Monday is not a No to Friday.
+
 - **If the week can't hold everything**, sessions are dropped in this order of priority (keep every day type alive, drop Endurance first, then Speed, then Hybrid):
 
   | Training days left | Week |

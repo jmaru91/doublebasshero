@@ -97,6 +97,8 @@ data class WeekOverrideEntity(
     val unavailable: String = "",
     /** -1 undecided, 0 declined, 1 accepted. */
     val makeup: Int = -1,
+    /** Epoch days, comma separated: the make-up days [makeup] answered. Empty in answers saved before v6. */
+    @ColumnInfo(defaultValue = "") val makeupDays: String = "",
 )
 
 @Entity(tableName = "level_event")
@@ -170,7 +172,7 @@ interface TrainingDao {
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -207,9 +209,16 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v6: the make-up days an answer was given for. */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE week_override ADD COLUMN makeupDays TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

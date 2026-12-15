@@ -21,6 +21,7 @@ import com.doublebasshero.engine.SessionBuilder
 import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.StartKey
 import com.doublebasshero.engine.WeekPlanner
+import com.doublebasshero.engine.weekStart
 import com.doublebasshero.notify.Reminders
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -316,7 +317,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Reminders.reschedule(ctx)
     }
 
-    fun setMakeup(accepted: Boolean) = viewModelScope.launch { repo.setMakeup(LocalDate.now(), accepted) }
+    fun setMakeup(accepted: Boolean) = viewModelScope.launch {
+        val d = data.value ?: return@launch
+        val ws = d.today.weekStart()
+        repo.setMakeup(d.today, accepted, d.calendar.currentWeek.makeupCandidates.map { ws.plusDays(it.toLong()) }.toSet())
+    }
     fun toggleUnavailable(date: LocalDate) = viewModelScope.launch { repo.toggleUnavailable(date); Reminders.reschedule(ctx) }
     fun resetWeek() = viewModelScope.launch { repo.resetWeek(LocalDate.now()); Reminders.reschedule(ctx) }
 

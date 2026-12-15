@@ -149,6 +149,7 @@ class Repository(private val dao: TrainingDao) {
                 skipped = csvDays(it.skipped),
                 unavailable = csvDays(it.unavailable),
                 makeupAccepted = when (it.makeup) { 1 -> true; 0 -> false; else -> null },
+                makeupDays = csvDays(it.makeupDays).ifEmpty { null },
             )
         }
         val calendar = TrainingCalendar(today, profile.toProfile(), sessions.map { it.toSaved() }, ov)
@@ -281,7 +282,9 @@ class Repository(private val dao: TrainingDao) {
         it.copy(unavailable = (if (date in set) set - date else set + date).csv(), makeup = -1)
     }
 
-    suspend fun setMakeup(today: LocalDate, accepted: Boolean) = editOverride(today) { it.copy(makeup = if (accepted) 1 else 0) }
+    /** The answer holds for [days] only: if other days are offered later, the user is asked again. */
+    suspend fun setMakeup(today: LocalDate, accepted: Boolean, days: Set<LocalDate>) =
+        editOverride(today) { it.copy(makeup = if (accepted) 1 else 0, makeupDays = days.csv()) }
 
     suspend fun resetWeek(today: LocalDate) = dao.saveOverride(WeekOverrideEntity(today.weekStart().epoch()))
 

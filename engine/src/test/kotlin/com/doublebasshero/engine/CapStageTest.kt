@@ -120,6 +120,74 @@ class CapStageTest {
         assertEquals(0, kotlinx.serialization.json.Json.decodeFromString(PlannedExercise.serializer(), json).capStage)
     }
 
+    private val mon = java.time.LocalDate.of(2026, 11, 30)
+
+    private fun week(type: DayType, vararg days: Int, sets: (Exercise) -> List<SetResult>) =
+        days.map { d -> SessionResult(mon.plusDays(d.toLong()), type, 4, false, false, l4.exercises.map { ExerciseResult(it, sets(it)) }) }
+
+    private fun rated(rating: FormRating, vararg bpm: Int) = bpm.map { SetResult(it, rating, 0) }
+
+    private fun review(type: DayType, from: Int, stage: Int, week: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()) =
+        WeeklyReview.recommend(
+            l4, 112, mapOf(StartKey(hip, type) to from, StartKey(hd, type) to from), week, stepBacks,
+            capStages = mapOf(StartKey(hip, type) to stage, StartKey(hd, type) to stage),
+        ).first { it.exercise == hip && it.dayType == type }
+
+    @Test fun `a clean week at the cap moves up one stage`() {
+        val r = review(DayType.HYBRID, 119, 0, week(DayType.HYBRID, 1) { rated(FormRating.CLEAN, 119, 119, 119) })
+        assertEquals(0, r.stageFrom)
+        assertEquals(1, r.stageTo)
+        assertEquals(119, r.to(119))
+    }
+
+    @Test fun `no stage past the last one`() {
+        val r = review(DayType.SPEED, 119, 2, week(DayType.SPEED, 0) { rated(FormRating.CLEAN, 119, 119, 119) })
+        assertEquals(2, r.stageTo)
+    }
+
+    @Test fun `a shaky week keeps the stage`() {
+        assertEquals(1, review(DayType.HYBRID, 119, 1, week(DayType.HYBRID, 1) { rated(FormRating.SHAKY, 119, 119, 119) }).stageTo)
+        val heldBack = week(DayType.HYBRID, 1) { listOf(SetResult(119, FormRating.SHAKY, 0), SetResult(119, FormRating.CLEAN, 0), SetResult(119, FormRating.CLEAN)) }
+        val r = review(DayType.HYBRID, 119, 1, heldBack)
+        assertEquals(ReviewReason.HeldBack(mon.plusDays(1)), r.reason)
+        assertEquals(1, r.stageTo)
+        assertEquals(0, r.delta)
+    }
+
+    @Test fun `a broken week at a stage gives the stage back, not the BPM`() {
+        val broken = week(DayType.HYBRID, 1) { rated(FormRating.BROKEN, 119, 119, 119) }
+        val atStage = review(DayType.HYBRID, 119, 1, broken)
+        assertEquals(0, atStage.delta)
+        assertEquals(0, atStage.stageTo)
+        val atZero = review(DayType.HYBRID, 119, 0, broken)
+        assertEquals(-3, atZero.delta)
+        assertEquals(0, atZero.stageTo)
+    }
+
+    @Test fun `a week that didn't start at the cap earns no stage`() {
+        val r = review(DayType.HYBRID, 116, 0, week(DayType.HYBRID, 1) { rated(FormRating.CLEAN, 116, 119, 119) })
+        assertEquals(0, r.stageTo)
+    }
+
+    @Test fun `no session keeps the stage`() {
+        assertEquals(2, review(DayType.ENDURANCE, 119, 2, emptyList()).stageTo)
+    }
+
+    @Test fun `the stage goes back to 0 below the cap`() {
+        val r = review(DayType.HYBRID, 119, 0, week(DayType.HYBRID, 1) { rated(FormRating.CLEAN, 119, 119, 119) })
+        val key = StartKey(hip, DayType.HYBRID)
+        assertEquals(mapOf(key to 1), WeeklyReview.stages(listOf(r), mapOf(key to 119)) { 119 })
+        assertEquals(mapOf(key to 0), WeeklyReview.stages(listOf(r), mapOf(key to 113)) { 119 }, "the user picked a lower start")
+    }
+
+    @Test fun `a stepped-back exercise moves up at its own cap`() {
+        val sb = mapOf(hd to StepBack(2, mon, false)) // level 2, cap 79
+        val r = WeeklyReview.recommend(
+            l4, 112, mapOf(StartKey(hd, DayType.SPEED) to 79), week(DayType.SPEED, 0) { rated(FormRating.CLEAN, 79, 79, 79) }, sb,
+        ).first { it.exercise == hd && it.dayType == DayType.SPEED }
+        assertEquals(1, r.stageTo)
+    }
+
     @Test fun `stage 0 beats are the day's bars, four beats each`() {
         DayType.entries.forEach { t ->
             assertEquals(Patterns.forDay(t).flatMap { bar -> List(4) { bar } }, Patterns.beats(t), "$t")

@@ -86,6 +86,9 @@ data class Recommendation(
     val from: Int,
     val delta: Int,
     val reason: ReviewReason,
+    /** Cap stage this week and next week's (§3.9b); 0 below the cap. */
+    val stageFrom: Int = 0,
+    val stageTo: Int = 0,
 ) {
     fun to(cap: Int, chosenDelta: Int = delta): Int = (from + chosenDelta).coerceAtMost(cap)
 }
@@ -96,6 +99,7 @@ object WeeklyReview {
      * any Broken → minus the Clean step; any Shaky, or a Shaky/Broken set before the last → 0;
      * all Clean with the double ramp step in most sessions → the double step; all Clean → the Clean step.
      * Steps by day type (§3.7): Endurance −2/0/+2/+4, Hybrid −3/0/+3/+6, Speed −4/0/+4/+8.
+     * At the cap the stage moves instead (§3.9b): all Clean → +1, Broken → −1 with the BPM kept.
      */
     fun recommend(
         level: Level,
@@ -103,6 +107,7 @@ object WeeklyReview {
         startBpms: Map<StartKey, Int>,
         week: List<SessionResult>,
         stepBacks: Map<Exercise, StepBack> = emptyMap(),
+        capStages: Map<StartKey, Int> = emptyMap(),
     ): List<Recommendation> =
         DayType.PROGRESSING.flatMap { type ->
             val steps = Ramp.of(type)
@@ -110,24 +115,40 @@ object WeeklyReview {
             // The level's exercises plus any floor exercise played in no-pedals mode.
             val exercises = (level.exercises + sessions.flatMap { s -> s.exercises.map { it.exercise } }).distinct().sortedBy { it.ordinal }
             exercises.map { ex ->
-                val from = StartBpms.get(startBpms, level, trueBpm, ex, type, StepBacks.cap(level, ex, stepBacks))
+                val cap = StepBacks.cap(level, ex, stepBacks)
+                val from = StartBpms.get(startBpms, level, trueBpm, ex, type, cap)
+                val stage = if (from >= cap) (capStages[StartKey(ex, type)] ?: 0).coerceIn(0, CapStages.max(level, type)) else 0
                 val results = sessions.mapNotNull { s ->
                     s.of(ex)?.takeIf { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) }?.let { s to it }
                 }
-                if (results.isEmpty()) return@map Recommendation(ex, type, from, 0, ReviewReason.NoSession)
+                if (results.isEmpty()) return@map Recommendation(ex, type, from, 0, ReviewReason.NoSession, stage, stage)
                 val broken = results.firstOrNull { it.second.rating == FormRating.BROKEN }
                 val shaky = results.firstOrNull { it.second.rating == FormRating.SHAKY }
                 // A non-clean set before the last one stopped the ramp: hold the start BPM.
                 val heldBack = results.firstOrNull { (_, r) -> r.sets.dropLast(1).any { it.rating != null && it.rating != FormRating.CLEAN } }
                 val strongSteps = results.count { (_, r) -> r.sets.any { it.rampDelta == steps.strong } }
-                when {
+                val rec = when {
                     broken != null -> Recommendation(ex, type, from, -steps.clean, ReviewReason.Broken(broken.first.date))
                     shaky != null -> Recommendation(ex, type, from, 0, ReviewReason.Shaky(shaky.first.date))
                     heldBack != null -> Recommendation(ex, type, from, 0, ReviewReason.HeldBack(heldBack.first.date))
                     strongSteps * 2 > results.size -> Recommendation(ex, type, from, steps.strong, ReviewReason.AllCleanStrong(strongSteps, results.size))
                     else -> Recommendation(ex, type, from, steps.clean, ReviewReason.AllClean(results.size))
                 }
+                when {
+                    from < cap -> rec
+                    // A Broken week gives the stage back first; the BPM drops only at stage 0.
+                    rec.reason is ReviewReason.Broken -> if (stage > 0) rec.copy(delta = 0, stageFrom = stage, stageTo = stage - 1) else rec
+                    rec.delta > 0 -> rec.copy(stageFrom = stage, stageTo = (stage + 1).coerceAtMost(CapStages.max(level, type)))
+                    else -> rec.copy(stageFrom = stage, stageTo = stage)
+                }
             }
+        }
+
+    /** Next week's cap stages: each recommendation's, or 0 where the [applied] start is below the cap. */
+    fun stages(recommendations: List<Recommendation>, applied: Map<StartKey, Int>, cap: (Exercise) -> Int): Map<StartKey, Int> =
+        recommendations.associate { r ->
+            val key = StartKey(r.exercise, r.dayType)
+            key to if ((applied[key] ?: 0) >= cap(r.exercise)) r.stageTo else 0
         }
 
     /** Applies the chosen deltas (defaults to the recommendations). */

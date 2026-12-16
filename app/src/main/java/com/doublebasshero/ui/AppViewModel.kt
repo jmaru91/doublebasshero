@@ -207,7 +207,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startDay(date: LocalDate) {
         val d = data.value ?: return
-        val plan = d.calendar.buildSession(date, d.startBpms) ?: return
+        val plan = d.session(date) ?: return
         guardBattery((SessionBuilder.estimatedDurationSec(plan) + 30) / 60) {
             controller.start(plan, date)
             screen.value = Screen.Player

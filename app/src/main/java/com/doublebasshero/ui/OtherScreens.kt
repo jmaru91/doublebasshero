@@ -144,7 +144,7 @@ fun CalendarScreen(vm: AppViewModel) {
                 info.deload && info.inProgram -> Body("Deload week (week 4 of the cycle): floor exercises only, half the sets, no ramp.", color = C.warm, size = 13.sp)
             }
             if (info.session == null && info.canStart && info.type in DayType.PROGRESSING) {
-                d.calendar.buildSession(sel, d.startBpms)?.let { p ->
+                d.session(sel)?.let { p ->
                     Body("${p.exercises.size} exercises · ${p.exercises.sumOf { it.sets }} sets · ~${(SessionBuilder.estimatedDurationSec(p) + 30) / 60} min")
                 }
             }

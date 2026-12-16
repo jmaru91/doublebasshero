@@ -282,7 +282,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
     val info = d.calendar.day(sel)
     val color = info.type.color()
     val isToday = sel == d.today
-    val plan = if (info.canStart) d.calendar.buildSession(sel, d.startBpms) else null
+    val plan = if (info.canStart) d.session(sel) else null
     Card(border = color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("${if (isToday) "Today" else if (sel < d.today) "Past" else "Planned"} · ${sel.label()}", Modifier.weight(1f))

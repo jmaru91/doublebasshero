@@ -15,6 +15,7 @@ import com.doublebasshero.engine.Recommendation
 import com.doublebasshero.engine.RunnerState
 import com.doublebasshero.engine.SavedSession
 import com.doublebasshero.engine.SessionBuilder
+import com.doublebasshero.engine.SessionPlan
 import com.doublebasshero.engine.SessionResult
 import com.doublebasshero.engine.SetResult
 import com.doublebasshero.engine.StartKey
@@ -91,6 +92,8 @@ data class AppData(
     val profile: ProfileEntity,
     val calendar: TrainingCalendar,
     val startBpms: Map<StartKey, Int>,
+    /** Cap stages (§3.9b), stored next to the start BPMs. */
+    val capStages: Map<StartKey, Int>,
     val sessions: List<SessionEntity>,
     val inProgress: SessionEntity?,
     val override: WeekOverrideEntity?,
@@ -102,10 +105,13 @@ data class AppData(
     val review: Pair<LocalDate, List<Recommendation>>? by lazy {
         if (profile.pendingReviewWeek < 0) return@lazy null
         val week = day(profile.pendingReviewWeek)
-        week to WeeklyReview.recommend(level, profile.trueBpm, startBpms, calendar.sessionsIn(week), calendar.profile.stepBacks)
+        week to WeeklyReview.recommend(level, profile.trueBpm, startBpms, calendar.sessionsIn(week), calendar.profile.stepBacks, capStages)
     }
 
     fun sessionOn(date: LocalDate): SessionEntity? = sessions.lastOrNull { it.date == date.epoch() }
+
+    /** The session planned for [date], with today's start BPMs and cap stages. */
+    fun session(date: LocalDate): SessionPlan? = calendar.buildSession(date, startBpms, capStages)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -153,7 +159,8 @@ class Repository(private val dao: TrainingDao) {
         }
         val calendar = TrainingCalendar(today, profile.toProfile(), sessions.map { it.toSaved() }, ov)
         val startMap = starts.associate { StartKey(Exercise.valueOf(it.exercise), DayType.valueOf(it.dayType)) to it.bpm }
-        return AppData(today, profile, calendar, startMap, sessions, inProgress, override, events)
+        val stageMap = starts.associate { StartKey(Exercise.valueOf(it.exercise), DayType.valueOf(it.dayType)) to it.capStage }
+        return AppData(today, profile, calendar, startMap, stageMap, sessions, inProgress, override, events)
     }
 
     suspend fun snapshot(): AppData? {
@@ -181,7 +188,7 @@ class Repository(private val dao: TrainingDao) {
                 onboarded = true, trueBpm = trueBpm, restDay1 = a, restDay2 = b,
                 programStart = today.epoch(), cycleStart = today.weekStart().epoch(),
                 lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), pendingReviewWeek = -1,
-                benchmarkUnlocked = false, reminderMinutes = reminderMinutes.joinToString(","), startRule = 2,
+                benchmarkUnlocked = false, reminderMinutes = reminderMinutes.joinToString(","), startRule = 3,
             )
         }
     }
@@ -193,7 +200,7 @@ class Repository(private val dao: TrainingDao) {
         updateProfile {
             it.copy(
                 trueBpm = trueBpm, cycleStart = today.weekStart().epoch(), benchmarkUnlocked = false,
-                pendingReviewWeek = -1, lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), startRule = 2,
+                pendingReviewWeek = -1, lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), startRule = 3,
                 stepBacks = "",
             )
         }
@@ -345,8 +352,10 @@ class Repository(private val dao: TrainingDao) {
         val data = snapshot() ?: return
         val (_, recs) = data.review ?: return
         val stepBacks = data.calendar.profile.stepBacks
-        val applied = WeeklyReview.apply(data.startBpms, recs, { StepBacks.cap(data.level, it, stepBacks) }, chosen)
-        dao.saveStartBpms(applied.map { (k, v) -> StartBpmEntity(k.exercise.name, k.dayType.name, v) })
+        val cap = { ex: Exercise -> StepBacks.cap(data.level, ex, stepBacks) }
+        val applied = WeeklyReview.apply(data.startBpms, recs, cap, chosen)
+        val stages = WeeklyReview.stages(recs, applied, cap)
+        dao.saveStartBpms(applied.map { (k, v) -> StartBpmEntity(k.exercise.name, k.dayType.name, v, stages[k] ?: data.capStages[k] ?: 0) })
         updateProfile { it.copy(pendingReviewWeek = -1) }
     }
 
@@ -354,7 +363,7 @@ class Repository(private val dao: TrainingDao) {
 
     fun notificationDay(data: AppData, date: LocalDate): NotificationDay {
         val info = data.calendar.day(date)
-        val plan = data.calendar.buildSession(date, data.startBpms)
+        val plan = data.session(date)
         val isFirstDay = date.dayIndex() == 0
         val deloadStarts = isFirstDay && info.deload
         val cycleStarts = isFirstDay && info.cycleWeek == 1 && date > data.calendar.profile.programStart

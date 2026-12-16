@@ -54,13 +54,19 @@ data class ProfileEntity(
      * on it (before v0.3), 2 = starting at the True BPM. Rows from rule 1 are
      * shifted once on startup.
      */
-    @ColumnInfo(defaultValue = "1") val startRule: Int = 2,
+    @ColumnInfo(defaultValue = "1") val startRule: Int = 3,
     /** Exercises moved back on their own, encoded by StepBacks.encode (§3.11c). */
     @ColumnInfo(defaultValue = "") val stepBacks: String = "",
 )
 
 @Entity(tableName = "start_bpm", primaryKeys = ["exercise", "dayType"])
-data class StartBpmEntity(val exercise: String, val dayType: String, val bpm: Int)
+data class StartBpmEntity(
+    val exercise: String,
+    val dayType: String,
+    val bpm: Int,
+    /** At the cap: how much harder it is played (§3.9b). Reset with the start BPM. */
+    @ColumnInfo(defaultValue = "0") val capStage: Int = 0,
+)
 
 object SessionStatus {
     const val IN_PROGRESS = "IN_PROGRESS"
@@ -173,7 +179,7 @@ interface TrainingDao {
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -217,9 +223,16 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v7: cap stages next to the start BPMs. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE start_bpm ADD COLUMN capStage INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

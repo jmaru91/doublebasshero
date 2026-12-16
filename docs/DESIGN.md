@@ -1,6 +1,6 @@
 # Double Bass Hero — Design Document
 
-> Status: **v0.10** (implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
+> Status: **v0.11** (§3.9b to implement; the rest implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
 > Open questions, when there are any, are listed in §9.
 
 ---
@@ -219,11 +219,48 @@ The result is capped at the level's maximum BPM. The user sees the recommendatio
 ### 3.9 The cap and day conversion
 
 - Every day type climbs toward the level's cap. A stepped-back exercise climbs toward **its own** cap (§3.11c).
+- At the cap the BPM stops, but the exercise keeps getting harder through stages (§3.9b).
 - When **every exercise** of the level reaches its cap on a Speed day, Speed days become **Endurance days**.
 - The same applies to Hybrid days.
 - After a level-up the cap rises and Speed and Hybrid days come back.
 
 Example: the level tops out at 150 and the user can already burst at 150 on every exercise but cannot hold 150 non-stop. Speed days turn into Endurance days until the benchmark is passed.
+
+### 3.9b At the cap: harder, not faster
+
+An exercise that sits at its cap has nothing more to gain from the BPM, but it can still be made harder. Once it has spent a whole week at the cap with clean form, the way it is played on that day type changes, one **stage** at a time, while the BPM stays at the cap.
+
+| Stage | Speed (bars of 16ths + rest) | Hybrid (quarter beats per bar) | Endurance (set length) |
+|---|---|---|---|
+| 0 (normal) | 1 bar 16ths + 3 bars rest | 1 bar 8ths + 1 bar 16ths | the level's (2:00 at levels 1–5, 3:00 at 6–9, 4:00 at 10) |
+| 1 | **2 bars** 16ths + 3 bars rest | **2 beats 8ths + 2 beats 16ths**, every bar | **3:00** (levels 1–5) · **4:00** (levels 6–9) |
+| 2 | **3 bars** 16ths + 3 bars rest | **1 beat 8ths + 3 beats 16ths**, every bar | **4:00** (levels 1–5) |
+
+```
+Hybrid  stage 0  | 8 8 8 8 | 16 16 16 16 |
+        stage 1  | 8 8 16 16 |
+        stage 2  | 8 16 16 16 |
+```
+
+- **Why these:** Speed keeps its full rest (it is about starting fresh) and holds top speed for longer. Hybrid switches between 8ths and 16ths twice as often (stage 1: more control, same amount of 16ths), then plays more 16ths (stage 2: 75%). Endurance moves toward the boss fight's 4:00 non-stop.
+- **Per exercise and per day type**, like start BPMs: Pedal Normal can be at Speed stage 2 while Floor Hip plays Speed normally. A stepped-back exercise uses its own cap.
+- **Moved by the week review (§3.8)**, only for an exercise whose start BPM was already at its cap for that week:
+
+  | This week, at the cap | Stage |
+  |---|---|
+  | All ✅ Clean (with or without the double step) | +1 (up to the day type's last stage) |
+  | Any ⚠️ Shaky, or a Shaky/Broken set before the last one | stays |
+  | Any ❌ Broken | −1, **the BPM stays at the cap**; at stage 0 the BPM drops as usual |
+  | No session of that day type | stays |
+
+  So the first week that starts at the cap is played normally; if it is all Clean, the next week plays stage 1.
+- **The stage exists only at the cap:** if the start BPM goes below the cap (a Broken week at stage 0, or the user picks a lower value in the review), the stage goes back to 0.
+- **Back to 0:** on level up, True BPM retest, step back and passed comeback test, i.e. whenever start BPMs are reset.
+- **Not in deload weeks** (floor exercises at the start BPM, normal patterns); deload weeks don't move the stage. No-pedals mode: the floor exercises use their stages as usual.
+- **Day conversion (§3.9) is unchanged:** when every exercise reaches the cap on Speed, Speed days become Endurance days and play the Endurance stages; the Speed stages stop mattering.
+- **Unlocks are unchanged:** the benchmark (§3.11) and the comeback test (§3.11c) look at the cap and the ratings as today. With one exercise per level (8–9) an all-Clean Endurance week at the cap unlocks the boss fight, so the Endurance stages only come into play while other exercises are still behind. Level 10 has no Endurance stage (its sets are already 4:00).
+- **The ramp** works as usual: the exercise starts at the cap and stays there.
+- **Metronome:** the accent marks every change of pattern, not only beat 1: a high accent where 16ths start, a lower one where 8ths or rest start (Hybrid stage 1: low on 1, high on 3; stage 2: low on 1, high on 2).
 
 ### 3.10 Prioritize weakness
 
@@ -418,7 +455,7 @@ Pattern   { SPEED: [16th×1 bar, rest×3 bars], HYBRID: [8th×1, 16th×1], ENDUR
 ```
 UserProfile      { trueBpm, level, defaultRestDays[2], createdAt }
 StepBack         { exerciseId, levels (≥1), since (date of the last change), comebackUnlocked }
-StartBpm         { exerciseId, dayType, bpm }
+StartBpm         { exerciseId, dayType, bpm, capStage (0–2, §3.9b) }
 ExerciseState    { exerciseId, formScore, manualWeak }
 PlannedDay       { date, dayType, convertedFrom?, status (PLANNED|DONE|PARTIAL|SKIPPED|UNAVAILABLE) }
 Session          { id, date, dayType, level, startedAt, endedAt, completed }
@@ -492,7 +529,8 @@ Tapping any day of the week previews its session. Only today's session can be st
 
 - The day's pattern is shown: on Speed days the rest bars read "REST", on Hybrid days you see when to switch between 8ths and 16ths.
 - **The metronome plays quarter notes only**, with an accent on beat 1. The user plays the 8ths or 16ths against it.
-- The accent also tells the bar type without looking: a high accent opens a bar of 16ths, a lower accent opens a bar of 8ths or a rest bar (Speed and Hybrid days).
+- The accent also tells the bar type without looking: a high accent opens a bar of 16ths, a lower accent opens a bar of 8ths or a rest bar (Speed and Hybrid days). With a cap stage (§3.9b) it marks every change, also mid-bar.
+- An exercise at a cap stage shows it under its name ("At the cap · stage 1"), on Today's session card too.
 - The metronome keeps counting quarters through the rest bars.
 - **Rest screen:** "Short rest" or "Long rest", the countdown (with **Pause**) and a **Ready** button to go on now. At 0:00 the next set starts by itself (§3.6).
   - After every set: rate the set's form (**Clean / Shaky / Broken**). Not in deload weeks (§3.12). **Ready** stays disabled until a rating is picked.
@@ -536,6 +574,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 Shown on the first day of the new week, before the Speed session.
 
 - For each day type and exercise: last week's start BPM → recommended start BPM, with the reason (e.g. "3/3 clean", "shaky on Fri").
+- At the cap: the stage change instead (e.g. "At the cap · stage 1 → 2: 3 bars of 16ths"). It follows the rule of §3.9b and is not edited by hand; picking a start below the cap sets it back to 0.
 - **Accept all** in one tap, or adjust any single value with that day type's steps (Endurance −2 / 0 / +2 / +4, Hybrid −3 / 0 / +3 / +6, Speed −4 / 0 / +4 / +8).
 - Skipped sessions don't count; a day type with no completed session stays the same.
 
@@ -624,7 +663,7 @@ The whole session must work with the screen off and the phone on the floor or a 
 
 A reference page with every rule of the game, opened from the book icon in Today's header (next to Settings); back returns to Today.
 
-- One collapsible section per topic, closed by default: Form decides · True BPM and levels · Day types · Your week · A session · The ramp · Week review · The cap and day conversion · Weak spots · Boss fight · Step back and comeback test · Cycle and deload · Skipped days · No-pedals mode · Interrupted sessions.
+- One collapsible section per topic, closed by default: Form decides · True BPM and levels · Day types · Your week · A session · The ramp · Week review · The cap and day conversion · At the cap: harder, not faster · Weak spots · Boss fight · Step back and comeback test · Cycle and deload · Skipped days · No-pedals mode · Interrupted sessions.
 - Each section gives the rule in a few lines and an **Example** box with fixed numbers (not the user's own data), e.g. "Endurance, start 112: set 1 Clean → 114, set 2 Clean again → 118".
 - The level table and the ramp / week-review steps are read from the engine, so the guide can't drift from the rules the app plays by. The rest of the text follows this document and must be updated with it.
 
@@ -664,4 +703,4 @@ No backend: the app works fully offline.
 
 None right now.
 
-Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as timers that start the next set by themselves (20 s between sets, 1:00 between exercises, every day type; the rating is still required), sit-down = Ready then a 10 s countdown; warm-up = squats, then 2:00 + 2:00 of Hand–Foot 16ths at the True BPM (floor version, 1:00 + 1:00 at 85%, in deload weeks and no-pedals mode); Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).
+Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as timers that start the next set by themselves (20 s between sets, 1:00 between exercises, every day type; the rating is still required), sit-down = Ready then a 10 s countdown; warm-up = squats, then 2:00 + 2:00 of Hand–Foot 16ths at the True BPM (floor version, 1:00 + 1:00 at 85%, in deload weeks and no-pedals mode); Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); at the cap, an exercise gets harder by stages instead of faster: Speed longer bursts, Hybrid half-bar switches then 75% 16ths, Endurance longer sets (§3.9b); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).

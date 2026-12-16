@@ -106,6 +106,38 @@ object Patterns {
         DayType.ENDURANCE, DayType.BENCHMARK -> listOf(BarKind.SIXTEENTHS)
         DayType.REST -> emptyList()
     }
+
+    /**
+     * The pattern as one entry per quarter beat, at cap [stage] (§3.9b): Speed plays
+     * 1, 2 or 3 bars of 16ths before its 3 bars of rest; Hybrid switches every bar,
+     * then every half bar, then plays 1 beat of 8ths and 3 of 16ths.
+     */
+    fun beats(type: DayType, stage: Int = 0): List<BarKind> {
+        fun bars(vararg b: BarKind) = b.flatMap { bar -> List(4) { bar } }
+        return when (type) {
+            DayType.SPEED -> List(4 * (1 + stage.coerceIn(0, 2))) { BarKind.SIXTEENTHS } + bars(BarKind.REST, BarKind.REST, BarKind.REST)
+            DayType.HYBRID -> when (stage.coerceIn(0, 2)) {
+                0 -> bars(BarKind.EIGHTHS, BarKind.SIXTEENTHS)
+                1 -> listOf(BarKind.EIGHTHS, BarKind.EIGHTHS, BarKind.SIXTEENTHS, BarKind.SIXTEENTHS)
+                else -> listOf(BarKind.EIGHTHS, BarKind.SIXTEENTHS, BarKind.SIXTEENTHS, BarKind.SIXTEENTHS)
+            }
+            else -> forDay(type).flatMap { bar -> List(4) { bar } }
+        }
+    }
+}
+
+/** At the cap, an exercise gets harder by stages instead of faster (§3.9b). */
+object CapStages {
+    /** Speed and Hybrid: 2 stages; Endurance: one per minute its sets can grow toward 4:00. */
+    fun max(level: Level, type: DayType): Int = when (type) {
+        DayType.SPEED, DayType.HYBRID -> 2
+        DayType.ENDURANCE -> ((Benchmark.DURATION_SEC - level.setDurationSec) / 60).coerceAtLeast(0)
+        else -> 0
+    }
+
+    /** Endurance stages lengthen the set by a minute each; the other day types keep the level's. */
+    fun setDurationSec(level: Level, type: DayType, stage: Int): Int =
+        if (type == DayType.ENDURANCE) level.setDurationSec + 60 * stage.coerceIn(0, max(level, type)) else level.setDurationSec
 }
 
 @Serializable

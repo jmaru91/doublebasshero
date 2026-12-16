@@ -90,7 +90,7 @@ class BossFightTest {
         assertEquals(Step.Rest(SWITCH_EXERCISE, Exercise.FLOOR_HEEL_UP, null), steps[i - 1], "long rest before")
         assertEquals(Step.Rest(SWITCH_EXERCISE, hd, null, test = true), steps[i + 1], "long rest after, with the question")
         assertEquals(Benchmark.DURATION_SEC, SessionRunner.hintSeconds(plan, steps[i]))
-        assertEquals(Patterns.forDay(DayType.BENCHMARK), SessionRunner.pattern(SessionRunner.start(plan).copy(index = i)))
+        assertEquals(Patterns.beats(DayType.BENCHMARK), SessionRunner.pattern(SessionRunner.start(plan).copy(index = i)))
         assertEquals(100, SessionRunner.bpm(SessionRunner.start(plan).copy(index = i)))
         assertEquals(9, SessionRunner.start(plan).setsTotal, "the test isn't a set")
     }

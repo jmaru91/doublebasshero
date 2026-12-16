@@ -49,6 +49,77 @@ class CapStageTest {
         assertEquals(beats(SIXTEENTHS, 4), Patterns.beats(DayType.BENCHMARK))
     }
 
+    private val hip = Exercise.FLOOR_HIP
+    private val hd = Exercise.FLOOR_HEEL_DOWN
+    private val pedal = Exercise.PEDAL_NORMAL
+
+    private fun build(
+        type: DayType,
+        starts: Map<StartKey, Int>,
+        stages: Map<StartKey, Int>,
+        slot: DayType = type,
+        deload: Boolean = false,
+        stepBacks: Map<Exercise, StepBack> = emptyMap(),
+    ) = SessionBuilder.build(
+        l4, type, slot, 112, starts, emptyMap(), prioritizeWeak = false, deload = deload,
+        stepBacks = stepBacks, capStages = stages,
+    )
+
+    private fun SessionPlan.of(ex: Exercise) = exercises.first { it.exercise == ex }
+
+    private fun workIndex(plan: SessionPlan, ex: Exercise) =
+        SessionRunner.steps(plan).indexOfFirst { it is Step.Work && it.exercise == ex }
+
+    @Test fun `an exercise at the cap plays its stage`() {
+        val plan = build(
+            DayType.HYBRID,
+            starts = mapOf(StartKey(hip, DayType.HYBRID) to 119, StartKey(pedal, DayType.HYBRID) to 114),
+            stages = mapOf(StartKey(hip, DayType.HYBRID) to 1, StartKey(pedal, DayType.HYBRID) to 1),
+        )
+        assertEquals(1, plan.of(hip).capStage)
+        assertEquals(0, plan.of(pedal).capStage, "below the cap: no stage")
+        val state = SessionRunner.start(plan)
+        assertEquals(listOf(EIGHTHS, EIGHTHS, SIXTEENTHS, SIXTEENTHS), SessionRunner.pattern(state.copy(index = workIndex(plan, hip))))
+        assertEquals(Patterns.beats(DayType.HYBRID), SessionRunner.pattern(state.copy(index = workIndex(plan, pedal))))
+    }
+
+    @Test fun `Endurance stages lengthen that exercise's sets only`() {
+        val plan = build(DayType.ENDURANCE, mapOf(StartKey(hip, DayType.ENDURANCE) to 119), mapOf(StartKey(hip, DayType.ENDURANCE) to 2))
+        val steps = SessionRunner.steps(plan)
+        assertEquals(240, SessionRunner.hintSeconds(plan, steps[workIndex(plan, hip)]))
+        assertEquals(120, SessionRunner.hintSeconds(plan, steps[workIndex(plan, pedal)]))
+        assertEquals(240, plan.setDurationSec(hip))
+    }
+
+    @Test fun `no stage in deload weeks`() {
+        val plan = build(DayType.SPEED, mapOf(StartKey(hip, DayType.SPEED) to 119), mapOf(StartKey(hip, DayType.SPEED) to 2), deload = true)
+        assertEquals(0, plan.of(hip).capStage)
+    }
+
+    @Test fun `a Speed slot turned into Endurance uses the Endurance stage`() {
+        val starts = DayType.PROGRESSING.associate { StartKey(hip, it) to 119 }
+        val stages = mapOf(StartKey(hip, DayType.SPEED) to 2, StartKey(hip, DayType.ENDURANCE) to 1)
+        val plan = build(DayType.ENDURANCE, starts, stages, slot = DayType.SPEED)
+        assertEquals(1, plan.of(hip).capStage)
+        assertEquals(180, plan.setDurationSec(hip))
+    }
+
+    @Test fun `a stepped-back exercise uses its own cap`() {
+        val sb = mapOf(hd to StepBack(2, java.time.LocalDate.of(2026, 12, 1), false)) // level 2, cap 79
+        val plan = build(DayType.HYBRID, mapOf(StartKey(hd, DayType.HYBRID) to 79), mapOf(StartKey(hd, DayType.HYBRID) to 1), stepBacks = sb)
+        assertEquals(1, plan.of(hd).capStage)
+    }
+
+    @Test fun `the stage is clamped to the day type's last one`() {
+        val plan = build(DayType.HYBRID, mapOf(StartKey(hip, DayType.HYBRID) to 119), mapOf(StartKey(hip, DayType.HYBRID) to 5))
+        assertEquals(2, plan.of(hip).capStage)
+    }
+
+    @Test fun `a planned exercise saved without a stage loads at stage 0`() {
+        val json = """{"exercise":"FLOOR_HIP","sets":3,"startBpm":119}"""
+        assertEquals(0, kotlinx.serialization.json.Json.decodeFromString(PlannedExercise.serializer(), json).capStage)
+    }
+
     @Test fun `stage 0 beats are the day's bars, four beats each`() {
         DayType.entries.forEach { t ->
             assertEquals(Patterns.forDay(t).flatMap { bar -> List(4) { bar } }, Patterns.beats(t), "$t")

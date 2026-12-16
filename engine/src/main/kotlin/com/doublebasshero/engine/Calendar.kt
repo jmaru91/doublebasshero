@@ -182,7 +182,7 @@ class TrainingCalendar(
         return plan.exercises.associate { it.exercise to it.sets } to plan.exercises.firstOrNull { it.weak }?.exercise
     }
 
-    fun buildSession(date: LocalDate, startBpms: Map<StartKey, Int>): SessionPlan? {
+    fun buildSession(date: LocalDate, startBpms: Map<StartKey, Int>, capStages: Map<StartKey, Int> = emptyMap()): SessionPlan? {
         val info = day(date)
         return when {
             info.type == DayType.BENCHMARK -> SessionBuilder.benchmark(
@@ -195,6 +195,7 @@ class TrainingCalendar(
                 atCap = CapRules.atCap(level, info.type, history, profile.stepBacks),
                 stepBacks = profile.stepBacks,
                 comebacks = if (info.deload) emptySet() else comebacksOn(date),
+                capStages = capStages,
             )
             else -> null
         }

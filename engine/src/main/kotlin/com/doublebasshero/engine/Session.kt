@@ -17,6 +17,8 @@ data class PlannedExercise(
     val cap: Int = 0,
     /** A comeback test replaces its sets today: 4:00 at this BPM. */
     val comebackBpm: Int? = null,
+    /** At the cap: how much harder it is played today (§3.9b); 0 = the day type's normal pattern. */
+    val capStage: Int = 0,
 )
 
 @Serializable
@@ -53,6 +55,12 @@ data class SessionPlan(
     /** [ex]'s own cap: lower when it is stepped back. */
     fun capOf(ex: Exercise): Int = exercises.firstOrNull { it.exercise == ex }?.cap?.takeIf { it > 0 } ?: cap
     val setDurationSec: Int get() = Levels.byNumber(level).setDurationSec
+
+    /** [ex]'s cap stage today (§3.9b). */
+    fun capStageOf(ex: Exercise): Int = exercises.firstOrNull { it.exercise == ex }?.capStage ?: 0
+
+    /** Length of [ex]'s sets: longer at an Endurance cap stage. */
+    fun setDurationSec(ex: Exercise): Int = CapStages.setDurationSec(Levels.byNumber(level), dayType, capStageOf(ex))
     val isBenchmark: Boolean get() = dayType == DayType.BENCHMARK
 }
 
@@ -74,6 +82,7 @@ object SessionBuilder {
         atCap: Set<Exercise> = emptySet(),
         stepBacks: Map<Exercise, StepBack> = emptyMap(),
         comebacks: Set<Exercise> = emptySet(),
+        capStages: Map<StartKey, Int> = emptyMap(),
     ): SessionPlan {
         require(dayType in DayType.PROGRESSING)
         val base = if (noPedals) NoPedals.baseSets(level) else level.exercises.associateWith { level.setsPerExercise }
@@ -106,6 +115,9 @@ object SessionBuilder {
                     raisedStart = missing > 0,
                     cap = capOf(ex),
                     comebackBpm = if (ex in comebacks) StepBacks.comebackBpm(level, ex, stepBacks) else null,
+                    // The stage exists only at the cap, and never in deload weeks (§3.9b).
+                    capStage = if (deload || start < capOf(ex)) 0
+                    else (capStages[StartKey(ex, dayType)] ?: 0).coerceIn(0, CapStages.max(level, dayType)),
                 )
             },
         )
@@ -253,7 +265,7 @@ object SessionRunner {
     fun hintSeconds(plan: SessionPlan, step: Step): Int = when (step) {
         is Step.Warmup -> ((stepMillis(plan, step) + 999) / 1000).toInt()
         is Step.SitDown, is Step.WarmupRest -> Rests.SHORT_SEC
-        is Step.Work -> plan.setDurationSec
+        is Step.Work -> plan.setDurationSec(step.exercise)
         is Step.BenchmarkTest, is Step.ComebackTest -> Benchmark.DURATION_SEC
         is Step.Rest -> when (step.kind) {
             RestKind.SHORT -> Rests.SHORT_SEC
@@ -274,11 +286,12 @@ object SessionRunner {
         else -> 0
     }
 
+    /** What the metronome plays during [step], one entry per quarter beat. */
     fun pattern(state: RunnerState, step: Step? = state.step): List<BarKind> = when (step) {
         // One bar per squat (low accent); Hand–Foot is 16ths (high accent).
-        is Step.Warmup -> listOf(if (state.plan.warmup[step.index].kind == WarmupKind.SQUATS) BarKind.EIGHTHS else BarKind.SIXTEENTHS)
-        is Step.Work -> Patterns.forDay(state.plan.dayType)
-        is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.forDay(DayType.BENCHMARK)
+        is Step.Warmup -> List(4) { if (state.plan.warmup[step.index].kind == WarmupKind.SQUATS) BarKind.EIGHTHS else BarKind.SIXTEENTHS }
+        is Step.Work -> Patterns.beats(state.plan.dayType, state.plan.capStageOf(step.exercise))
+        is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.beats(DayType.BENCHMARK)
         else -> emptyList()
     }
 

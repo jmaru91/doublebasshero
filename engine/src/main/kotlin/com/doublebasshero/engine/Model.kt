@@ -178,10 +178,13 @@ object Warmup {
     fun millis(ex: WarmupExercise, bpm: Int): Long = bars(ex, bpm) * 4 * 60_000L / bpm
 }
 
-/** Rest hints. They are suggestions: nothing starts on its own. */
+/** Rest timers: when one runs out, the next set starts on its own (§3.6). */
 object Rests {
     const val SHORT_SEC = 20
-    const val LONG_SEC = 170
+    const val LONG_SEC = 60
+
+    /** After Ready on the sit-down, the warm-up goes on after this countdown. */
+    const val SIT_DOWN_COUNTDOWN_SEC = 10
 }
 
 /** The benchmark: 4:00 of non-stop 16ths with clean form. */

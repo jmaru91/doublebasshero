@@ -300,7 +300,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
         Hud(info.type.dayName() + if (info.deload && info.type in DayType.PROGRESSING) " · deload" else "", 36.sp, color, italic = true)
         Body(
             when (info.type) {
-                DayType.SPEED -> "1 bar of 16ths, then 3 bars of rest. Fresh, zero fatigue, long rests."
+                DayType.SPEED -> "1 bar of 16ths, then 3 bars of rest. Fresh, zero fatigue."
                 DayType.HYBRID -> "1 bar of 8ths, then 1 bar of 16ths, repeating."
                 DayType.ENDURANCE -> "Non-stop 16ths. Little rest, fatigue on purpose."
                 DayType.BENCHMARK -> "Boss fight. Warm-up, then 4:00 of non-stop 16ths at ${d.level.benchmarkBpm} on each exercise: " +

@@ -141,6 +141,7 @@ object SessionBuilder {
         if (plan.deload) ex.startBpm else (ex.startBpm + Ramp.of(plan.dayType).clean * (ex.sets - 1)).coerceAtMost(plan.capOf(ex.exercise))
 }
 
+/** [LONG] is no longer built (rests between sets are always short); kept so saved interrupted sessions still load. */
 @Serializable
 enum class RestKind { SHORT, LONG, SWITCH_EXERCISE, FINAL }
 
@@ -152,6 +153,10 @@ sealed class Step {
     /** After the squats: sit at the kit (or down, on the floor warm-up), then Ready. */
     @Serializable
     data class SitDown(val rewarm: Boolean = false) : Step()
+
+    /** A short rest after the warm-up, before the first set: counts down and goes on by itself. */
+    @Serializable
+    data class WarmupRest(val rewarm: Boolean = false) : Step()
 
     @Serializable
     data class Work(val exercise: Exercise, val set: Int, val of: Int, val exerciseIndex: Int, val exerciseCount: Int) : Step()
@@ -213,11 +218,7 @@ object SessionRunner {
             for (s in 1..ex.sets) {
                 out += Step.Work(ex.exercise, s, ex.sets, i + 1, n)
                 out += when {
-                    s < ex.sets -> Step.Rest(
-                        if (plan.dayType == DayType.SPEED) RestKind.LONG else RestKind.SHORT,
-                        ex.exercise,
-                        if (plan.deload) null else ex.exercise,
-                    )
+                    s < ex.sets -> Step.Rest(RestKind.SHORT, ex.exercise, if (plan.deload) null else ex.exercise)
                     i < n - 1 -> Step.Rest(RestKind.SWITCH_EXERCISE, ex.exercise, null)
                     else -> Step.Rest(RestKind.FINAL, ex.exercise, null)
                 }
@@ -226,12 +227,12 @@ object SessionRunner {
         return out
     }
 
-    /** The warm-up as steps: each exercise, with the sit-down pause right after the squats. */
+    /** The warm-up as steps: each exercise, the sit-down pause right after the squats, and a short rest at the end. */
     fun warmupSteps(plan: SessionPlan, rewarm: Boolean): List<Step> = plan.warmup.flatMapIndexed { i, ex ->
         listOf(Step.Warmup(i, rewarm)) + if (ex.kind == WarmupKind.SQUATS) listOf(Step.SitDown(rewarm)) else emptyList()
-    }
+    } + Step.WarmupRest(rewarm)
 
-    fun isWarmup(step: Step): Boolean = step is Step.Warmup || step is Step.SitDown
+    fun isWarmup(step: Step): Boolean = step is Step.Warmup || step is Step.SitDown || step is Step.WarmupRest
 
     fun start(plan: SessionPlan): RunnerState = RunnerState(
         plan = plan,
@@ -251,7 +252,7 @@ object SessionRunner {
     /** Seconds a timed step lasts, or the rest hint for a rest step. */
     fun hintSeconds(plan: SessionPlan, step: Step): Int = when (step) {
         is Step.Warmup -> ((stepMillis(plan, step) + 999) / 1000).toInt()
-        is Step.SitDown -> Rests.SHORT_SEC
+        is Step.SitDown, is Step.WarmupRest -> Rests.SHORT_SEC
         is Step.Work -> plan.setDurationSec
         is Step.BenchmarkTest, is Step.ComebackTest -> Benchmark.DURATION_SEC
         is Step.Rest -> when (step.kind) {
@@ -262,7 +263,7 @@ object SessionRunner {
     }
 
     /** Rests and the sit-down wait for the user; everything else runs on the clock. */
-    fun isTimed(step: Step): Boolean = step !is Step.Rest && step !is Step.SitDown
+    fun isTimed(step: Step): Boolean = step !is Step.Rest && step !is Step.SitDown && step !is Step.WarmupRest
 
     /** BPM the metronome plays during [step]. */
     fun bpm(state: RunnerState, step: Step? = state.step): Int = when (step) {
@@ -339,6 +340,23 @@ object SessionRunner {
         return asksRating(state) && pendingRating(state) == null
     }
 
+    /**
+     * The current rest runs as a countdown and moves on by itself (§3.6): every rest but the
+     * last one, and not after a lost boss fight, where the session ends instead.
+     */
+    fun autoStarts(state: RunnerState): Boolean {
+        if (state.step is Step.WarmupRest) return true
+        val step = state.step as? Step.Rest ?: return false
+        if (step.kind == RestKind.FINAL) return false
+        return !(step.test && state.plan.isBenchmark && state.tests[step.ratedExercise] == false)
+    }
+
+    /** After [elapsedMs] of rest the next step starts now: the time is up and nothing is left to answer. */
+    fun restOver(state: RunnerState, elapsedMs: Long): Boolean {
+        val step = state.step?.takeIf { it is Step.Rest || it is Step.WarmupRest } ?: return false
+        return autoStarts(state) && !waitsForAnswer(state) && elapsedMs >= hintSeconds(state.plan, step) * 1000L
+    }
+
     /** Rates the set just played; on a between-sets rest the rating sets the next BPM. */
     fun rate(state: RunnerState, rating: FormRating): RunnerState {
         if (!asksRating(state)) return state
@@ -395,12 +413,19 @@ object SessionRunner {
         return s.copy(steps = s.steps.take(next) + warmupSteps(s.plan, rewarm = true) + s.steps.drop(next))
     }
 
+    private fun rewarmOf(step: Step): Boolean = when (step) {
+        is Step.Warmup -> step.rewarm
+        is Step.SitDown -> step.rewarm
+        is Step.WarmupRest -> step.rewarm
+        else -> false
+    }
+
     /** Every run of warm-up steps becomes the plan's current warm-up. */
     private fun refreshWarmups(plan: SessionPlan, steps: List<Step>): List<Step> = steps.flatMapIndexed { i, step ->
         when {
             !isWarmup(step) -> listOf(step)
             i > 0 && isWarmup(steps[i - 1]) -> emptyList()
-            else -> warmupSteps(plan, rewarm = (step as? Step.Warmup)?.rewarm ?: (step as Step.SitDown).rewarm)
+            else -> warmupSteps(plan, rewarm = rewarmOf(step))
         }
     }
 

@@ -49,6 +49,8 @@ class BossFightTest {
         assertFalse(SessionRunner.waitsForAnswer(SessionRunner.answerTest(s, true)))
         s = SessionRunner.advance(SessionRunner.answerTest(s, true))
         s = playTo(s) // rest after Floor Heel-Up
+        assertTrue(SessionRunner.restOver(SessionRunner.answerTest(s, true), Rests.LONG_SEC * 1000L), "clean: the next exercise starts by itself")
+        assertFalse(SessionRunner.restOver(SessionRunner.answerTest(s, false), 600_000), "lost: no next exercise, wait for See result")
         s = SessionRunner.advance(SessionRunner.answerTest(s, false))
         assertTrue(s.finished)
         assertFalse(SessionRunner.bossWon(s))

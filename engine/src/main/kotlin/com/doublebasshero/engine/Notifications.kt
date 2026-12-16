@@ -18,7 +18,6 @@ data class NotificationPrefs(
     val reminderTimes: List<LocalTime> = List(7) { LocalTime.of(18, 0) },
     val missedTime: LocalTime = LocalTime.of(21, 0),
     val enabled: Set<NotificationType> = NotificationType.entries.toSet() - NotificationType.REST_DAY,
-    val restCue: Boolean = true,
     val voicePrompts: Boolean = true,
 )
 

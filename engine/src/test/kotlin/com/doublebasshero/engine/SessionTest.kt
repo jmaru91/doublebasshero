@@ -22,14 +22,14 @@ class SessionTest {
         assertEquals(120, l4.benchmarkBpm)
     }
 
-    @Test fun `reference session durations match the course`() {
-        // The course's totals include a 2:20 warm-up; ours is measured in whole passes instead.
-        val expected = mapOf(1 to 2250, 6 to 2220, 7 to 2820, 8 to 1720, 9 to 2120, 10 to 2720)
+    @Test fun `session length is sets plus 20 s and 1 min rests`() {
+        // Warm-up left out. The course's long rest was ~2:50 (its totals: 2250, 2220, 2820, 1720, 2120, 2720 with a 2:20 warm-up); ours is 1:00.
+        val expected = mapOf(1 to 1780, 6 to 1860, 7 to 2460, 8 to 1580, 9 to 1980, 10 to 2580)
         for ((n, sec) in expected) {
             val level = Levels.byNumber(n)
             val p = SessionBuilder.build(level, DayType.ENDURANCE, DayType.ENDURANCE, level.minBpm, emptyMap(), emptyMap(), false, false)
             val noWarmup = SessionRunner.steps(p).filterNot { SessionRunner.isWarmup(it) }.sumOf { SessionRunner.hintSeconds(p, it) }
-            assertEquals(sec - 140, noWarmup, "level $n")
+            assertEquals(sec, noWarmup, "level $n")
         }
     }
 
@@ -67,14 +67,28 @@ class SessionTest {
     @Test fun `warm-up steps pause after the squats to sit down`() {
         val p = plan()
         val steps = SessionRunner.steps(p)
-        assertEquals(listOf(Step.Warmup(0), Step.SitDown(), Step.Warmup(1), Step.Warmup(2)), steps.take(4))
-        assertIs<Step.Work>(steps[4])
+        assertEquals(listOf(Step.Warmup(0), Step.SitDown(), Step.Warmup(1), Step.Warmup(2), Step.WarmupRest()), steps.take(5))
+        assertIs<Step.Work>(steps[5])
         assertFalse(SessionRunner.isTimed(Step.SitDown()), "waits for Ready")
         assertEquals(Rests.SHORT_SEC, SessionRunner.hintSeconds(p, Step.SitDown()))
         assertEquals(0, SessionRunner.bpm(SessionRunner.start(p), Step.SitDown()))
-        assertTrue(steps.take(4).all { SessionRunner.isWarmup(it) })
-        val total = steps.take(4).sumOf { SessionRunner.hintSeconds(p, it) }
-        assertEquals(60 + 20 + 120 + 120, total)
+        assertTrue(steps.take(5).all { SessionRunner.isWarmup(it) })
+        val total = steps.take(5).sumOf { SessionRunner.hintSeconds(p, it) }
+        assertEquals(60 + 20 + 120 + 120 + 20, total)
+    }
+
+    @Test fun `a short rest after the warm-up starts the first set by itself`() {
+        var st = SessionRunner.start(plan())
+        while (st.step !is Step.WarmupRest) st = SessionRunner.advance(st)
+        assertFalse(SessionRunner.isTimed(st.step!!))
+        assertTrue(SessionRunner.autoStarts(st))
+        assertFalse(SessionRunner.waitsForAnswer(st), "nothing to rate")
+        assertFalse(SessionRunner.restOver(st, 19_999))
+        assertTrue(SessionRunner.restOver(st, 20_000))
+        assertEquals(Step.Work(Exercise.FLOOR_HIP, 1, 3, 1, 4), SessionRunner.advance(st).step)
+
+        val boss = SessionRunner.steps(SessionBuilder.benchmark(l4, 120, 112, placement = false))
+        assertIs<Step.WarmupRest>(boss[boss.indexOfFirst { it is Step.BenchmarkTest } - 1], "the boss fight too")
     }
 
     @Test fun `first set starts at the True BPM and the ramp climbs from there`() {
@@ -116,10 +130,60 @@ class SessionTest {
         assertFalse(SessionRunner.waitsForAnswer(deload), "deload rests ask nothing, so they don't wait")
     }
 
-    @Test fun `speed days rest long between sets`() {
-        val rests = SessionRunner.steps(plan(DayType.SPEED)).filterIsInstance<Step.Rest>()
-        assertTrue(rests.none { it.kind == RestKind.SHORT })
-        assertEquals(RestKind.FINAL, rests.last().kind)
+    @Test fun `rests are timers of 20 seconds and 1 minute`() {
+        val p = plan()
+        assertEquals(20, SessionRunner.hintSeconds(p, Step.Rest(RestKind.SHORT, Exercise.FLOOR_HIP, Exercise.FLOOR_HIP)))
+        assertEquals(60, SessionRunner.hintSeconds(p, Step.Rest(RestKind.SWITCH_EXERCISE, Exercise.FLOOR_HIP, null)))
+    }
+
+    @Test fun `a rest starts the next set by itself when its time is up`() {
+        var st = SessionRunner.start(plan())
+        while (st.step !is Step.Rest) st = SessionRunner.advance(st)
+        assertTrue(SessionRunner.autoStarts(st))
+        st = SessionRunner.rate(st, FormRating.CLEAN)
+        assertFalse(SessionRunner.restOver(st, 19_999))
+        assertTrue(SessionRunner.restOver(st, 20_000))
+
+        while ((st.step as? Step.Rest)?.kind != RestKind.SWITCH_EXERCISE) st = SessionRunner.advance(st)
+        st = SessionRunner.rate(st, FormRating.CLEAN)
+        assertFalse(SessionRunner.restOver(st, 59_999))
+        assertTrue(SessionRunner.restOver(st, 60_000))
+    }
+
+    @Test fun `a rest past its time still waits for the rating`() {
+        var st = SessionRunner.start(plan())
+        while (st.step !is Step.Rest) st = SessionRunner.advance(st)
+        assertFalse(SessionRunner.restOver(st, 600_000), "not rated: held at 0:00")
+        assertTrue(SessionRunner.restOver(SessionRunner.rate(st, FormRating.SHAKY), 600_000), "rated: starts at once")
+
+        var deload = SessionRunner.start(plan(deload = true))
+        while (deload.step !is Step.Rest) deload = SessionRunner.advance(deload)
+        assertTrue(SessionRunner.restOver(deload, 20_000), "deload rests ask nothing")
+    }
+
+    @Test fun `the last rest never moves on by itself`() {
+        var st = SessionRunner.start(plan())
+        while (st.index < st.steps.size - 1) st = SessionRunner.advance(st)
+        assertEquals(RestKind.FINAL, (st.step as Step.Rest).kind)
+        st = SessionRunner.rate(st, FormRating.CLEAN)
+        assertFalse(SessionRunner.autoStarts(st))
+        assertFalse(SessionRunner.restOver(st, 600_000))
+    }
+
+    @Test fun `every day type rests short between sets and long between exercises`() {
+        for (type in listOf(DayType.SPEED, DayType.HYBRID, DayType.ENDURANCE)) {
+            val steps = SessionRunner.steps(plan(type))
+            steps.forEachIndexed { i, step ->
+                if (step !is Step.Rest) return@forEachIndexed
+                val next = steps.getOrNull(i + 1)
+                val expected = when {
+                    next == null -> RestKind.FINAL
+                    next is Step.Work && next.exercise == step.ratedExercise -> RestKind.SHORT
+                    else -> RestKind.SWITCH_EXERCISE
+                }
+                assertEquals(expected, step.kind, "$type, step $i")
+            }
+        }
     }
 
     @Test fun `weakness balancing doubles the weakest exercise`() {
@@ -175,7 +239,7 @@ class SessionTest {
 
     @Test fun `runner logs sets, ratings and the ramp`() {
         var s = SessionRunner.start(plan())
-        repeat(4) { assertTrue(SessionRunner.isWarmup(s.step!!)); s = SessionRunner.advance(s) }
+        repeat(5) { assertTrue(SessionRunner.isWarmup(s.step!!)); s = SessionRunner.advance(s) }
         assertEquals(112, SessionRunner.bpm(s))
         s = SessionRunner.advance(s) // set 1 done
         assertEquals(114, SessionRunner.nextBpm(s), "an unrated set counts as clean")
@@ -195,7 +259,7 @@ class SessionTest {
 
     @Test fun `two clean sets in a row earn +4`() {
         var s = SessionRunner.start(plan())
-        repeat(5) { s = SessionRunner.advance(s) } // warm-up, set 1
+        repeat(6) { s = SessionRunner.advance(s) } // warm-up, set 1
         s = SessionRunner.rate(s, FormRating.CLEAN)
         assertEquals(114, SessionRunner.nextBpm(s), "first clean set: +2")
         repeat(2) { s = SessionRunner.advance(s) } // set 2
@@ -211,7 +275,7 @@ class SessionTest {
         for ((type, steps) in listOf(DayType.SPEED to listOf(4, 8, -4), DayType.HYBRID to listOf(3, 6, -3))) {
             val (clean, strong, broken) = steps
             var s = SessionRunner.start(plan(type))
-            repeat(5) { s = SessionRunner.advance(s) } // warm-up, set 1
+            repeat(6) { s = SessionRunner.advance(s) } // warm-up, set 1
             assertEquals(112 + clean, SessionRunner.nextBpm(s), "$type: an unrated set counts as clean")
             s = SessionRunner.rate(s, FormRating.CLEAN)
             repeat(2) { s = SessionRunner.advance(s) } // set 2
@@ -244,20 +308,20 @@ class SessionTest {
     @Test fun `ramp never goes above the cap`() {
         val p = SessionBuilder.build(l4, DayType.ENDURANCE, DayType.ENDURANCE, 119, mapOf(StartKey(Exercise.FLOOR_HIP, DayType.ENDURANCE) to 118), emptyMap(), false, false)
         var s = SessionRunner.start(p)
-        repeat(5) { s = SessionRunner.advance(s) }
+        repeat(6) { s = SessionRunner.advance(s) }
         s = SessionRunner.rate(s, FormRating.CLEAN)
         assertEquals(119, SessionRunner.nextBpm(s), "118 + 2 is capped at 119")
     }
 
     @Test fun `snapshot survives serialization and resumes with a re-warm-up`() {
         var s = SessionRunner.start(plan())
-        repeat(6) { s = SessionRunner.advance(s) }
+        repeat(7) { s = SessionRunner.advance(s) }
         val json = kotlinx.serialization.json.Json.encodeToString(RunnerState.serializer(), s)
         val back = kotlinx.serialization.json.Json.decodeFromString(RunnerState.serializer(), json)
         assertEquals(s, back)
         val resumed = SessionRunner.resume(back, rewarm = true)
         assertIs<Step.Warmup>(resumed.step)
-        assertEquals(s.steps.size + 4, resumed.steps.size)
+        assertEquals(s.steps.size + 5, resumed.steps.size)
         assertEquals(1, resumed.setsDone)
     }
 
@@ -267,7 +331,7 @@ class SessionTest {
         val restarted = SessionRunner.resume(s, rewarm = true)
         assertEquals(0, restarted.index, "an interrupted warm-up starts over")
         assertEquals(s.steps.size, restarted.steps.size, "no second warm-up")
-        repeat(4) { s = SessionRunner.advance(s) } // set 1 done, now resting
+        repeat(5) { s = SessionRunner.advance(s) } // set 1 done, now resting
         assertIs<Step.Rest>(s.step)
         val r = SessionRunner.resume(s, rewarm = true)
         assertIs<Step.Rest>(r.step, "the rest comes first")
@@ -276,14 +340,14 @@ class SessionTest {
 
     @Test fun `an interrupted re-warm-up starts that re-warm-up over, not the session`() {
         var s = SessionRunner.start(plan())
-        repeat(5) { s = SessionRunner.advance(s) } // warm-up and set 1 done, now resting
+        repeat(6) { s = SessionRunner.advance(s) } // warm-up and set 1 done, now resting
         s = SessionRunner.resume(s, rewarm = true)
         s = SessionRunner.advance(s) // rest done
         repeat(2) { s = SessionRunner.advance(s) } // re-warm squats and sit-down done
         assertEquals(Step.Warmup(1, rewarm = true), s.step)
         val again = SessionRunner.resume(s, rewarm = true)
         assertEquals(Step.Warmup(0, rewarm = true), again.step, "back to the start of the re-warm-up")
-        assertEquals(6, again.index, "not to the session's first warm-up")
+        assertEquals(7, again.index, "not to the session's first warm-up")
         assertEquals(s.steps, again.steps, "no third warm-up")
         assertEquals(1, again.setsDone)
     }
@@ -304,7 +368,7 @@ class SessionTest {
     @Test fun `boss fight is warm-up plus 4 minutes per exercise`() {
         val p = SessionBuilder.benchmark(l4, 120, 112, placement = false)
         val steps = SessionRunner.steps(p)
-        assertEquals(4 + 4 * 2, steps.size, "warm-up, then a 4:00 test and its rest per exercise")
+        assertEquals(5 + 4 * 2, steps.size, "warm-up and its rest, then a 4:00 test and its rest per exercise")
         assertEquals(Step.BenchmarkTest(120, Exercise.PEDAL_NORMAL, 4, 4), steps[steps.size - 2])
         assertEquals(1, SessionRunner.steps(SessionBuilder.benchmark(l4, 112, 112, placement = true)).size)
     }

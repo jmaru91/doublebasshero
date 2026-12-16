@@ -430,7 +430,6 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         Label("During a session")
         Card(padding = 12.dp) {
-            ToggleRow("End-of-rest cue", "Sound and vibration when the suggested rest is up", p.restCue) { on -> vm.updateSettings { it.copy(restCue = on) } }
             ToggleRow("Voice prompts", "Announces exercise, set and BPM", p.voicePrompts) { on -> vm.updateSettings { it.copy(voicePrompts = on) } }
         }
         Label("Training")

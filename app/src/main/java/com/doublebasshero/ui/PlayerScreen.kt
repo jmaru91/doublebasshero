@@ -49,6 +49,7 @@ import com.doublebasshero.engine.DayType
 import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.Ramp
 import com.doublebasshero.engine.RestKind
+import com.doublebasshero.engine.Rests
 import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.Step
 import com.doublebasshero.engine.Warmup
@@ -91,7 +92,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
     val step = s.step ?: return
     val dayColor = r.plan.dayType.color()
     val color = when (step) {
-        is Step.Rest -> C.muted
+        is Step.Rest, is Step.WarmupRest -> C.muted
         is Step.Warmup, is Step.SitDown -> C.warm
         else -> dayColor
     }
@@ -106,7 +107,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                     Hud(
                         when (step) {
                             is Step.Warmup, is Step.SitDown -> "Warm-up"
-                            is Step.Rest -> "Rest"
+                            is Step.Rest, is Step.WarmupRest -> "Rest"
                             is Step.BenchmarkTest -> if (step.exercise != null) "Boss fight" else "Benchmark"
                             is Step.ComebackTest -> "Comeback test"
                             else -> r.plan.dayType.dayName() + if (r.plan.deload) " · deload" else ""
@@ -128,27 +129,28 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                 when (step) {
                     is Step.Rest -> RestView(vm, s, step)
                     is Step.SitDown -> SitDownView(vm, s)
+                    is Step.WarmupRest -> WarmupRestView(vm, s)
                     else -> PlayView(s, step, color, pos, sixteenth)
                 }
             }
 
             Column(Modifier.fillMaxWidth().background(C.night).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (SessionRunner.isTimed(step)) {
+                if (s.pausable) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Hud(
                             when {
                                 s.paused -> "Paused"
                                 s.countingIn -> "Count-in"
-                                else -> mmss(s.stepSeconds - s.elapsedMs / 1000)
+                                else -> mmss(s.secondsLeft)
                             },
                             30.sp, modifier = Modifier.weight(1f),
                         )
                         Text("of ${mmss(s.stepSeconds.toLong())}", color = C.muted, fontSize = 13.sp)
                     }
-                    ProgressBar(s.elapsedMs / 1000f / s.stepSeconds, color, height = 6.dp)
+                    ProgressBar((s.elapsedMs / 1000f / s.stepSeconds).coerceAtMost(1f), color, height = 6.dp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (SessionRunner.isTimed(step)) {
+                    if (s.pausable) {
                         Box(
                             Modifier.size(72.dp).clip(CircleShape).background(color).clickable(role = Role.Button) { c.togglePause() }
                                 .semantics { contentDescription = if (s.paused) "Resume" else "Pause" },
@@ -186,6 +188,7 @@ private fun StepHeader(s: LiveSession, step: Step) {
     val (label, title, sub) = when (step) {
         is Step.Warmup -> s.runner.plan.warmup[step.index].let { ex -> Triple((if (step.rewarm) "Re-warm-up " else "") + "${step.index + 1}/${s.runner.plan.warmup.size}", ex.title, ex.subtitle) }
         is Step.SitDown -> Triple(if (step.rewarm) "Re-warm-up" else "", Warmup.sitDownTitle(s.runner.plan.floorWarmup), "Squats done.")
+        is Step.WarmupRest -> Triple(if (step.rewarm) "Re-warm-up" else "", "Warm-up done", "Next: ${nextLabel(s)}")
         is Step.Work -> Triple("Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title, step.exercise.description)
         is Step.BenchmarkTest -> step.exercise?.let { Triple("Boss fight · Exercise ${step.index}/${step.count} · 4:00", it.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes") }
             ?: Triple("4:00 · non-stop 16ths", "Benchmark", "Clean form for all four minutes")
@@ -197,7 +200,7 @@ private fun StepHeader(s: LiveSession, step: Step) {
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (label.isNotEmpty()) Label(label)
-        if (step !is Step.Rest) Hud(title, 34.sp, align = TextAlign.Center)
+        if (step !is Step.Rest && step !is Step.WarmupRest) Hud(title, 34.sp, align = TextAlign.Center)
         Body(sub, color = C.muted, align = TextAlign.Center)
     }
 }
@@ -291,17 +294,31 @@ private fun HandFootGrid(ex: WarmupExercise, bars: Int, sixteenth: Long?) {
     }
 }
 
-/** After the squats: nothing starts until Ready. */
+/** After the squats: nothing starts until Ready, then a short countdown. */
 @Composable
 private fun SitDownView(vm: AppViewModel, s: LiveSession) {
     val r = s.runner
     val next = r.steps.drop(r.index + 1).firstOrNull { it is Step.Warmup } as? Step.Warmup
     Body(
-        (next?.let { "${r.plan.warmup[it.index].title} at ${r.plan.warmupBpm(it.index)} BPM. " } ?: "") + "Tap Ready when you're set.",
+        (next?.let { "${r.plan.warmup[it.index].title} at ${r.plan.warmupBpm(it.index)} BPM. " } ?: "") +
+            if (s.sitReady) "Get in position." else "Tap Ready when you're set.",
         color = C.muted, align = TextAlign.Center,
     )
-    Body("Waiting · ${mmss(s.elapsedMs / 1000)}", color = C.muted, size = 13.sp, align = TextAlign.Center)
-    PrimaryButton("Ready", { vm.controller.advance() }, color = C.text)
+    if (s.sitReady) Hud("Starting in ${s.secondsLeft}", 30.sp, align = TextAlign.Center)
+    else Body("Waiting · ${mmss(s.elapsedMs / 1000)}", color = C.muted, size = 13.sp, align = TextAlign.Center)
+    PrimaryButton(if (s.sitReady) "Start now" else "Ready", { vm.controller.ready() }, color = C.text)
+}
+
+/** After the warm-up: a short rest that starts the first set by itself. */
+@Composable
+private fun WarmupRestView(vm: AppViewModel, s: LiveSession) {
+    Hud("Short rest", 60.sp, C.textSoft, italic = true, align = TextAlign.Center)
+    Hud("${Rests.SHORT_SEC} seconds", 20.sp, C.muted, align = TextAlign.Center)
+    Body(
+        if (s.paused) "Paused · resume to go on" else "Goes on by itself in ${mmss(s.secondsLeft)} · Ready to go now",
+        color = C.muted, size = 13.sp, align = TextAlign.Center,
+    )
+    PrimaryButton("Ready", { vm.controller.ready() }, color = C.text)
 }
 
 @Composable
@@ -320,11 +337,11 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
     val long = step.kind != RestKind.SHORT
     val (name, hint, col) = when (step.kind) {
         RestKind.FINAL -> Triple("Done!", "Last set of the session", C.hybrid)
-        RestKind.SHORT -> Triple("Short rest", "A few seconds", C.textSoft)
-        else -> Triple("Long rest", "A few minutes", C.warm)
+        RestKind.SHORT -> Triple("Short rest", "${Rests.SHORT_SEC} seconds", C.textSoft)
+        else -> Triple("Long rest", "${Rests.LONG_SEC} seconds", C.warm)
     }
     Hud(name, 60.sp, col, italic = true, align = TextAlign.Center)
-    Hud(hint + if (s.restCued) " · rest is up" else "", 20.sp, C.muted, align = TextAlign.Center)
+    Hud(hint, 20.sp, C.muted, align = TextAlign.Center)
 
     val boss = r.plan.isBenchmark
     val answer = r.tests[step.ratedExercise]
@@ -371,14 +388,22 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
             )
         }
     }
-    Body("Go when you're ready · resting ${mmss(s.elapsedMs / 1000)}", color = C.muted, size = 13.sp, align = TextAlign.Center)
+    Body(
+        when {
+            !SessionRunner.autoStarts(r) -> "Resting ${mmss(s.elapsedMs / 1000)}"
+            s.held -> if (step.test) "Time's up · answer to go on" else "Time's up · rate your set to go on"
+            s.paused -> "Paused · resume to go on"
+            else -> "Goes on by itself in ${mmss(s.secondsLeft)} · Ready to go now"
+        },
+        color = C.muted, size = 13.sp, align = TextAlign.Center,
+    )
     PrimaryButton(
         when {
             boss && (step.kind == RestKind.FINAL || answer == false) -> "See result"
             step.kind == RestKind.FINAL -> "See summary"
             else -> "Ready"
         },
-        { c.advance() }, color = C.text,
+        { c.ready() }, color = C.text,
         // Waits for the set's rating, or the test's answer.
         enabled = !SessionRunner.waitsForAnswer(r),
     )

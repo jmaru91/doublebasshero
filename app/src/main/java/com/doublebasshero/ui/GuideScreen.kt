@@ -163,7 +163,7 @@ private val guideSections = listOf(
         Body("The day type changes how you play the exercises, not which ones. The metronome always clicks quarter notes; a high accent opens a bar of 16ths, a lower one a bar of 8ths or a rest bar.")
         Table {
             TableRow(listOf("Day", "Pattern", "Rests"), listOf(0.26f, 0.44f, 0.3f), header = true)
-            TableRow(listOf("Speed", "1 bar 16ths, 3 bars rest", "Always long"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.speed))
+            TableRow(listOf("Speed", "1 bar 16ths, 3 bars rest", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.speed))
             TableRow(listOf("Hybrid", "1 bar 8ths, 1 bar 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.hybrid))
             TableRow(listOf("Endurance", "Non-stop 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.endurance))
             TableRow(listOf("Rest", "No leg work at all", "—"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.rest))
@@ -181,13 +181,13 @@ private val guideSections = listOf(
         Example("Rest days Thursday and Sunday: Speed on Monday (fresh after Sunday), Hybrid Tuesday, Endurance Wednesday, Friday and Saturday.")
     },
     Section("A session", C.hybrid) {
-        Body("1. Warm-up (~5 min): 15 squats at 60 BPM (2 clicks down, 2 up), then you sit at the kit and tap Ready. Then 16ths alternating hand and foot at your True BPM: Hand–Foot 1, right foot on the beat and left hand on the snare, 2:00; Hand–Foot 2, right hand on the snare on the beat and left foot, 2:00. A bar of count-in before each.")
+        Body("1. Warm-up (~5 min): 15 squats at 60 BPM (2 clicks down, 2 up), then you sit at the kit and tap Ready: 10 seconds later the metronome goes on. Then 16ths alternating hand and foot at your True BPM: Hand–Foot 1, right foot on the beat and left hand on the snare, 2:00; Hand–Foot 2, right hand on the snare on the beat and left foot, 2:00. A bar of count-in before each, and a 20-second rest before the first exercise.")
         Body("In deload weeks and in no-pedals mode the warm-up moves to the floor: the same squats, then each Hand–Foot for 1:00 at 85% of your True BPM, the foot tapping on the floor and the hand on the snare or your thigh.")
         Body("2. The exercises of your level, in order, Pedal Normal last, each with the day's pattern and the level's sets.")
-        Body("3. Rests are a hint, not a timer: the app says short (~20 s) or long (~3 min), counts the time, and waits for you to tap Ready.")
+        Body("3. Rests are timers: 20 seconds between sets, 1 minute between exercises. When the time is up the next set starts by itself, so you never have to get up. Rate your set before then; Ready goes on early, Pause stops the countdown.")
         Example(
             "Level 4 Endurance day: warm-up, then Floor Hip 3 × 2′, Floor Heel-Up 3 × 2′, Floor Heel-Down 3 × 2′, Pedal Normal 3 × 2′.",
-            "Short rest between sets, long rest between exercises. About 40 minutes.",
+            "20 s rest between sets, 1 minute between exercises. About 35 minutes.",
         )
         Example("True BPM 117: squats at 60, then Hand–Foot 1 and 2 at 117 (59 bars each). In a deload week: Hand–Foot at 99, 25 bars each.")
     },

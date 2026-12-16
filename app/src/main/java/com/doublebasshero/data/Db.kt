@@ -37,6 +37,7 @@ data class ProfileEntity(
     val missedMinutes: Int = 1260,
     /** Disabled notification types, comma separated. */
     val disabledNotifications: String = "REST_DAY",
+    /** No longer used (it switched the end-of-rest cue, gone now that rests start the next set by themselves); kept so the schema stays the same. */
     val restCue: Boolean = true,
     val voicePrompts: Boolean = true,
     /** One-time message shown on Today (e.g. an interrupted session saved as partial). */

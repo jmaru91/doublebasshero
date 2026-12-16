@@ -59,7 +59,7 @@ Every progression rule goes through the user's own form rating. If form does not
 
 | Type | Metronome pattern | Intent | Rest |
 |---|---|---|---|
-| **Speed** ⚡ | 1 bar of 16ths, then 3 bars of rest, repeat | Fresh, zero fatigue, full recovery | **Always long**, between sets too |
+| **Speed** ⚡ | 1 bar of 16ths, then 3 bars of rest, repeat | Fresh, zero fatigue, full recovery | Short between sets, long between exercises |
 | **Hybrid** | 1 bar of 8ths, then 1 bar of 16ths, repeat | Intervals | Short between sets, long between exercises |
 | **Endurance** ∞ | Non-stop 16ths | Little rest, fatigue on purpose | Short between sets, long between exercises |
 | **Rest** | — | No leg work at all | — |
@@ -118,7 +118,7 @@ Rest Mon + Fri   →   R  S  H  E  R  E  E
 
 ### 3.6 Session structure
 
-1. **Warm-up (~5:30; ~3:30 in deload weeks and no-pedals mode):** squats away from the kit, then hands and feet together in 16ths.
+1. **Warm-up (~5:50; ~3:50 in deload weeks and no-pedals mode, the closing rest included):** squats away from the kit, then hands and feet together in 16ths.
 
    | # | Exercise | What | Metronome (quarters) | Length |
    |---|---|---|---|---|
@@ -136,25 +136,28 @@ Rest Mon + Fri   →   R  S  H  E  R  E  E
    - **Deload weeks and no-pedals mode** play the **floor version**: the same exercises, the foot tapping on the floor (toe taps, heel down), the hand on the snare or on the thigh, **1:00 per Hand–Foot at 85% of the True BPM** (at 117: 99). The deload is for recovery, and it works without a kit.
    - **Whole bars, never cut mid-pattern:** each Hand–Foot plays the fewest whole bars that fill its time (2:00 at 117: 59 bars, 2:01).
    - **Count-in:** one bar (4 clicks) before every exercise, so you switch pattern cleanly.
-   - **Sit at the kit** is a pause like a rest: nothing starts until you tap **Ready** (hint ~20 s). In the floor version it reads **Sit down**.
+   - **Sit at the kit** waits for you: nothing starts until you tap **Ready**, then a **10 s countdown** ("Starting in 10", with **Start now**) and Hand–Foot 1 begins, so you are in position with your feet on the pedals. In the floor version it reads **Sit down**.
    - **Same for every session with a warm-up:** normal sessions, deload, the boss fight, and the re-warm-up after an interruption (§6.3b). The placement test has none.
-   - Total: about **5:10 + the pause** at every level (Hand–Foot is timed), floor version about **3:10 + the pause**.
+   - **Short rest after the warm-up:** 20 s, like a rest between sets (§3.6): it counts down and the first exercise starts by itself. Part of the warm-up (an interruption there starts the warm-up over, §6.3b).
+   - Total: about **5:30 + the sit-down** at every level (Hand–Foot is timed), floor version about **3:30 + the sit-down**.
 
    On screen: **Squats** shows a big **Down / Up** following the clicks and "Rep 3 of 15". **Hand–Foot** is shown as **drum notation**: one bar of 16ths on a 5-line staff, kick in the first space and snare in the third, one stem-up voice with the 16ths beamed by beat, **R** or **L** under each note (feet in their colour, hands in white), and the note being played highlighted, following the metronome (four per click), with "Bar 12 of 59".
 
    The other exercises in the PDF (Sticking, Solo Leg, Interval, Burst, Endurance) are not used: the day types replace Interval, Burst and Endurance.
 2. **Exercises** in the level's order, Pedal Normal last, each played with the day type's pattern. Every day type, Endurance included, uses the level table's sets with a ramp (no single long set).
-3. **Rests** are a hint, not a timer: the app says "short rest" or "long rest", counts up the time, and the user taps **Ready** to go on. Nothing starts on its own.
+3. **Rests** are fixed timers: the app counts down, and when the time is up the next set starts on its own (with its count-in), so the user never has to get up or change posture to tap a button.
+   - The set's rating (or the test's "Clean for all 4 minutes?") is still **required**: rated before the end, the next set starts at 0:00; not rated by then, the rest holds at 0:00 ("rate your set to go on", and the voice says "Rate your set.") and the set starts as soon as it is rated.
+   - **Ready** starts the next set right away (once rated). **Pause** freezes the countdown, **Resume** picks it up where it stopped.
+   - The **last rest** of the session (rate, then the summary) and the rest after a **lost boss fight** don't move on by themselves: they wait for **See summary** / **See result**.
 
-Rest lengths are derived from the reference session durations. All six durations match exactly with (the course's 2:20 warm-up; ours is the one above, ~5:30):
-
-| Block | Hint |
+| Block | Length |
 |---|---|
-| Warm-up | ~2:20 in the course (ours: ~5:30, §3.6) |
-| Between sets of the same exercise | short, ~20 s (long on Speed days) |
-| Between exercises | long, ~3 min |
+| Warm-up | ~5:50 (§3.6) |
+| After the warm-up, before the first exercise | short, **20 s** |
+| Between sets of the same exercise | short, **20 s** (every day type) |
+| Between exercises | long, **1:00** |
 
-Session duration is therefore an estimate (~40 min at level 4, warm-up included).
+The course's sessions used a long rest of ~2:50; ours is shorter. Session duration: ~35 min at level 4, warm-up included (the sit-down is counted as 20 s).
 
 ### 3.6b Starting BPMs
 
@@ -176,7 +179,7 @@ At placement (and after every level-up or retest) every exercise and day type **
   - The rating is **required**: Ready stays locked on the rest screen until a rating is picked (the lock-screen notification offers the three ratings, so this works with the screen off too). Until then the "Next set" preview assumes Clean for the single step, never for the double one.
 - No set ever goes above the **cap**.
 
-Speed and Hybrid climb faster because fatigue doesn't build up there: on Speed days you play 1 bar and rest 3, with long rests between sets, so the limit is pure speed, not stamina. Hybrid sits in between. Endurance keeps small steps because fatigue is the point. With big steps it is easier to overshoot, so on Speed and Hybrid days a Broken set steps back one step instead of holding the BPM.
+Speed and Hybrid climb faster because fatigue doesn't build up there: on Speed days you play 1 bar and rest 3, so the limit is pure speed, not stamina. Hybrid sits in between. Endurance keeps small steps because fatigue is the point. With big steps it is easier to overshoot, so on Speed and Hybrid days a Broken set steps back one step instead of holding the BPM.
 
 A side effect: Speed (and Hybrid) reach the level's cap sooner, so they turn into Endurance days sooner (§3.9). This is intended: once you can burst at the cap, Speed has nothing more to give at this level, and the week moves to Endurance, which is what unlocks the benchmark.
 
@@ -237,8 +240,8 @@ The weak spot is judged on all day types together, but an exercise already **at 
 
   | Levels | Boss fight | Length (ref.) |
   |---|---|---|
-  | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down · Pedal Normal, 4:00 each | ~5:30 warm-up + 16:00 + 3 long rests ≈ 30 min |
-  | 6–7 | Floor Elevated Taps · Pedal Elevated Taps · Pedal Normal, 4:00 each | ≈ 23 min |
+  | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down · Pedal Normal, 4:00 each | ~5:50 warm-up + 16:00 + 3 long rests ≈ 25 min |
+  | 6–7 | Floor Elevated Taps · Pedal Elevated Taps · Pedal Normal, 4:00 each | ≈ 20 min |
   | 8–9 | Pedal Normal, 4:00 | ≈ 10 min |
 
 - **After each exercise:** "Was your form clean for all 4 minutes?" **Yes** → long rest, then the next exercise. **No** → the fight is lost and the session ends there (going on can't level you up).
@@ -382,7 +385,7 @@ session(date):
       bpm = startBpm[exercise][dayType]
       for each set:
           play(bpm, dayType.pattern, level.setDuration)
-          rest(dayType == Speed or lastSetOfExercise ? LONG : SHORT)
+          rest(lastSetOfExercise ? LONG : SHORT)
           bpm = min(cap, bpm + step(dayType, rating, previousRating))   # E +0/+2/+4 · H −3/+0/+3/+6 · S −4/+0/+4/+8
       rateForm(exercise)
 ```
@@ -428,7 +431,7 @@ BpmChange        { weekStart, exerciseId, dayType, fromBpm, recommendedBpm, toBp
 BenchmarkAttempt { date, bpm, passed, notes, exercisesPassed[] }   # boss fight: which exercises were clean before it ended
 ComebackTest     { date, exerciseId, bpm, passed }
 LevelEvent       { date, fromLevel, toLevel }
-NotificationPrefs{ reminderTimeByWeekday[7], missedTime, perTypeEnabled{}, restCueEnabled, voicePromptsEnabled }
+NotificationPrefs{ reminderTimeByWeekday[7], missedTime, perTypeEnabled{}, voicePromptsEnabled }
 ```
 
 ---
@@ -491,7 +494,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 - **The metronome plays quarter notes only**, with an accent on beat 1. The user plays the 8ths or 16ths against it.
 - The accent also tells the bar type without looking: a high accent opens a bar of 16ths, a lower accent opens a bar of 8ths or a rest bar (Speed and Hybrid days).
 - The metronome keeps counting quarters through the rest bars.
-- **Rest screen:** "Short rest" or "Long rest", the time spent resting, and a **Ready** button.
+- **Rest screen:** "Short rest" or "Long rest", the countdown (with **Pause**) and a **Ready** button to go on now. At 0:00 the next set starts by itself (§3.6).
   - After every set: rate the set's form (**Clean / Shaky / Broken**). Not in deload weeks (§3.12). **Ready** stays disabled until a rating is picked.
   - Between sets of the same exercise: the next set's BPM, set by the rating (shown, not chosen).
 - **Leaving a session never loses work silently.** The close button (and Android's back gesture) pauses the session and asks:
@@ -520,7 +523,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 
 - On a **Speed day**, the resume always includes the warm-up: the point of Speed is starting fresh and properly warmed up.
 - A **benchmark** cannot be resumed: an interrupted test doesn't count, and it stays available on the next fresh day.
-- If the interruption hit the **warm-up** (or a re-warm-up), resuming simply starts that warm-up over; the sets already played are not played again. If it hit a **rest**, the rest comes first and the re-warm-up goes right before the next set.
+- If the interruption hit the **warm-up** (or a re-warm-up), resuming simply starts that warm-up over; the sets already played are not played again. If it hit a **rest**, the rest comes first (its countdown starts over) and the re-warm-up goes right before the next set.
 - If the user ignores the card and the day ends, the third row applies.
 
 ### 6.4 Session summary
@@ -582,7 +585,6 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 
 **During a session** (foreground service, required by Android to keep the metronome running):
 - A persistent notification shows the exercise, set and BPM, with **Pause** and **Skip** buttons on the lock screen.
-- **End of suggested rest:** when the rest hint runs out (~20 s / ~3 min), one gentle sound and vibration. It does not start anything; the user still taps Ready. On by default.
 
 **Settings:** a toggle per notification type, the reminder time per weekday, the missed-session time, and Android notification channels per type so the user can also manage them from system settings.
 
@@ -594,25 +596,26 @@ The whole session must work with the screen off and the phone on the floor or a 
 - **Audio cues**, so the user never needs to look:
   - one bar of count-in clicks before every set;
   - a distinct "set done" chime;
-  - the end-of-rest cue (sound + vibration);
-  - **voice prompts** (Android text-to-speech): "Floor Heel-Up. Set 2 of 3. 114." / "Long rest." / "Rest is up." On by default, can be turned off.
+  - **voice prompts** (Android text-to-speech): "Floor Heel-Up. Set 2 of 3. 114." / "Long rest." / "Rate your set." (a rest held at 0:00 for the rating). On by default, can be turned off.
+  - No end-of-rest cue: the rest starts the next set by itself, announced by the voice prompt and the count-in.
 - **Lock-screen controls** (the session's notification, usable without unlocking):
 
   | Moment | Notification text | Buttons |
   |---|---|---|
   | Playing a set | Exercise · Set 2/3 · 114 BPM · 1:24 left | Pause, Skip |
-  | Rest, set not rated | Short rest · rate set 2 (114 BPM) | Clean, Shaky, Broken |
-  | Rest, set rated | Next set: 116 BPM | Ready |
+  | Rest, set not rated | Short rest · rate your set · 0:14 left | Clean, Shaky, Broken |
+  | Rest, set rated | Next set: 116 BPM · Short rest · 0:14 left | Pause/Resume, Ready |
+  | Sit at the kit, after Ready | Starting in 7 s | Start now |
   | Session done | Rate your last set | Clean, Shaky, Broken → Summary |
 
-- **Headphone / Bluetooth button:** one press = Pause or Ready, two presses = Skip.
+- **Headphone / Bluetooth button:** one press = Pause/Resume (while playing and during a rest's countdown) or Ready (sit-down, last rest), two presses = Skip.
 
 ### 6.10 Settings
 
 - Metronome sound (click type) and volume. Always quarter notes, accent on beat 1.
 - Rest days (re-runs the week recommendation).
 - Notifications: reminder time per weekday, missed-session time, one toggle per type (§6.8).
-- Session: end-of-rest cue, voice prompts.
+- Session: voice prompts.
 - Training: prioritize weak spots, no-pedals mode (with optional return date).
 - Weakness balancing on/off.
 - Data export/import (backup).
@@ -661,4 +664,4 @@ No backend: the app works fully offline.
 
 None right now.
 
-Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as hints, always long on Speed days; warm-up = squats, then 2:00 + 2:00 of Hand–Foot 16ths at the True BPM (floor version, 1:00 + 1:00 at 85%, in deload weeks and no-pedals mode); Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00, end-of-rest cue on); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).
+Settled: 3 Endurance days; app-recommended week (no templates); app-recommended weekly progression (§3.8); one cap per level (a stepped-back exercise uses its lower level's cap); day conversion only when **all** exercises hit the cap (Speed and Hybrid); ramp per set set by the ratings, steeper on Speed and Hybrid (§3.7: Endurance +0/+2/+4, Hybrid −3/+0/+3/+6, Speed −4/+0/+4/+8; the weekly progression uses the same steps); rests as timers that start the next set by themselves (20 s between sets, 1:00 between exercises, every day type; the rating is still required), sit-down = Ready then a 10 s countdown; warm-up = squats, then 2:00 + 2:00 of Hand–Foot 16ths at the True BPM (floor version, 1:00 + 1:00 at 85%, in deload weeks and no-pedals mode); Endurance days use the normal ramp; form rated after every set and averaged per exercise; benchmark locked until every exercise hits the cap on Endurance days, suggested on the next fresh day; 3+1 cycle managed by the app, deload = floor exercises only, half the sets with no ramp (full rest optional); a week with fewer than 3 sessions counts as an unplanned deload; skipped days count as rest and the app suggests make-up days; busy-week priority S H E E E → S H E E → S H E → H E → E; notifications per §6.8 (per-weekday reminder times, missed-session at 21:00); full session usable with the screen off (§6.9); interrupted sessions resume within the day, with a re-warm-up after 15 min (§6.3b); the boss fight plays every exercise of the level for 4:00, all or nothing, ending at the first failed one (§3.11); one exercise can step back on its own, with its own cap, and returns one level at a time through a comeback test (§3.11c; stored as a level offset per exercise, rather than a free BPM cap, so the test BPM and "back at the level" follow from the level table).

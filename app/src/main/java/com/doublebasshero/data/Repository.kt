@@ -71,7 +71,6 @@ fun ProfileEntity.notificationPrefs() = NotificationPrefs(
     reminderTimes = reminderMinutes.split(',').map { LocalTime.of(it.trim().toInt() / 60, it.trim().toInt() % 60) },
     missedTime = LocalTime.of(missedMinutes / 60, missedMinutes % 60),
     enabled = NotificationType.entries.toSet() - disabledNotifications.split(',').mapNotNull { n -> NotificationType.entries.firstOrNull { it.name == n } }.toSet(),
-    restCue = restCue,
     voicePrompts = voicePrompts,
 )
 

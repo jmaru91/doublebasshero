@@ -16,6 +16,7 @@ import com.doublebasshero.data.encodeSets
 import com.doublebasshero.data.epoch
 import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.RestKind
+import com.doublebasshero.engine.Rests
 import com.doublebasshero.engine.RunnerState
 import com.doublebasshero.engine.SessionPlan
 import com.doublebasshero.engine.SessionRunner
@@ -41,15 +42,27 @@ data class LiveSession(
     val placement: Boolean,
     val startedAt: Long,
     val paused: Boolean = false,
-    /** Elapsed ms in the current step (timed steps: after the count-in; rests: since the rest began). */
+    /** Elapsed ms in the current step (timed steps: after the count-in; rests: since the rest began, pauses excluded). */
     val elapsedMs: Long = 0,
     val countingIn: Boolean = false,
-    val restCued: Boolean = false,
+    /** Sit-down: Ready was tapped, the warm-up goes on after a short countdown. */
+    val sitReady: Boolean = false,
+    /** A rest whose time is up still waits for the rating (or the test's answer). */
+    val held: Boolean = false,
     val outcome: Outcome? = null,
     val tick: Long = 0,
 ) {
     val step: Step? get() = runner.step
     val stepSeconds: Int get() = step?.let { SessionRunner.hintSeconds(runner.plan, it) } ?: 0
+
+    /** The clock can be paused: while playing, and during a rest that counts down. */
+    val pausable: Boolean get() = step?.let { SessionRunner.isTimed(it) } == true || SessionRunner.autoStarts(runner)
+
+    /** Seconds left on a counting-down rest or the sit-down countdown. */
+    val secondsLeft: Long get() = when {
+        step is Step.SitDown -> Rests.SIT_DOWN_COUNTDOWN_SEC - elapsedMs / 1000
+        else -> stepSeconds - elapsedMs / 1000
+    }.coerceAtLeast(0)
 
     /** Exact length of a timed step (warm-up: whole passes of the pattern). */
     val stepMillis: Long get() = step?.let { SessionRunner.stepMillis(runner.plan, it) } ?: 0
@@ -76,7 +89,6 @@ class SessionController(
     private var stepStart = 0L
 
     private val voice get() = prefs()?.voicePrompts != false
-    private val restCue get() = prefs()?.restCue != false
 
     fun start(plan: SessionPlan, date: LocalDate, placement: Boolean = false) {
         if (_state.value?.outcome == null && _state.value != null) return
@@ -152,11 +164,11 @@ class SessionController(
             }
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), countIn)
             stepStart = SystemClock.elapsedRealtime() + delayMs
-            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, restCued = false, paused = false)
+            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, sitReady = false, held = false, paused = false)
         } else {
             metronome.silence()
             stepStart = SystemClock.elapsedRealtime()
-            _state.value = s.copy(elapsedMs = 0, countingIn = false, restCued = false, paused = false)
+            _state.value = s.copy(elapsedMs = 0, countingIn = false, sitReady = false, held = false, paused = false)
         }
         if (announce) announce(step, s.runner)
     }
@@ -169,6 +181,7 @@ class SessionController(
                     if (ex.kind == WarmupKind.SQUATS) "${ex.title}. ${Warmup.SQUAT_REPS} reps." else "${ex.title}. ${r.plan.warmupBpm(step.index)}."
                 }
                 is Step.SitDown -> Warmup.sitDownTitle(r.plan.floorWarmup) + "."
+                is Step.WarmupRest -> "Rest."
                 is Step.Work -> "${step.exercise.title}. Set ${step.set} of ${step.of}. ${SessionRunner.bpm(r, step)}."
                 is Step.BenchmarkTest -> step.exercise?.let { "Boss fight. ${it.title}. Four minutes at ${step.bpm}." } ?: "Benchmark. Four minutes at ${step.bpm}."
                 is Step.ComebackTest -> "Comeback test. ${step.exercise.title}. Four minutes at ${step.bpm}."
@@ -199,17 +212,21 @@ class SessionController(
                 return
             }
             _state.value = s.copy(elapsedMs = if (counting) 0 else elapsed, countingIn = counting, tick = s.tick + 1)
-        } else {
-            var cued = s.restCued
-            if (!cued && step is Step.Rest && step.kind != RestKind.FINAL && elapsed >= s.stepSeconds * 1000L) {
-                cued = true
-                if (restCue && !metronome.muted) {
-                    metronome.restCue()
-                    speaker.buzz()
-                    if (voice) speakerSay("Rest is up.")
-                }
+        } else if (step is Step.SitDown) {
+            if (s.sitReady && elapsed >= Rests.SIT_DOWN_COUNTDOWN_SEC * 1000L) {
+                advance()
+                return
             }
-            _state.value = s.copy(elapsedMs = elapsed, restCued = cued, tick = s.tick + 1)
+            _state.value = s.copy(elapsedMs = elapsed, tick = s.tick + 1)
+        } else {
+            // A rest runs out and the next set starts on its own, once the set is rated (§3.6).
+            if (SessionRunner.restOver(s.runner, elapsed)) {
+                advance()
+                return
+            }
+            val held = SessionRunner.autoStarts(s.runner) && elapsed >= s.stepSeconds * 1000L
+            if (held && !s.held && voice) speakerSay(if ((step as? Step.Rest)?.test == true) "Clean for all four minutes?" else "Rate your set.")
+            _state.value = s.copy(elapsedMs = elapsed, held = held, tick = s.tick + 1)
         }
     }
 
@@ -229,16 +246,33 @@ class SessionController(
         enterStep(announce = true)
     }
 
-    /** Headset single press / main button: pause-resume while playing, Ready during a rest or the sit-down. */
+    /** Ready: on the sit-down the first tap starts its countdown; anywhere else, go on now. */
+    fun ready() {
+        val s = _state.value ?: return
+        if (s.outcome == null && s.step is Step.SitDown && !s.sitReady) {
+            stepStart = SystemClock.elapsedRealtime()
+            _state.value = s.copy(sitReady = true, elapsedMs = 0)
+            return
+        }
+        advance()
+    }
+
+    /** Headset single press: pause-resume while playing or during a counting-down rest, otherwise Ready. */
     fun primary() {
-        val step = _state.value?.step ?: return
-        if (SessionRunner.isTimed(step)) togglePause() else advance()
+        val s = _state.value ?: return
+        if (s.pausable) togglePause() else ready()
     }
 
     fun togglePause() {
         val s = _state.value ?: return
         val step = s.step ?: return
-        if (!SessionRunner.isTimed(step)) return
+        if (!s.pausable) return
+        if (!SessionRunner.isTimed(step)) {
+            // A rest: freezes the countdown; resuming picks it up where it stopped.
+            if (s.paused) stepStart = SystemClock.elapsedRealtime() - s.elapsedMs
+            _state.value = s.copy(paused = !s.paused)
+            return
+        }
         if (s.paused) {
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), 4)
             stepStart = SystemClock.elapsedRealtime() + delayMs - s.elapsedMs
@@ -272,7 +306,7 @@ class SessionController(
     /** Pauses the clock while the close dialog is open. */
     fun pauseForDialog() {
         val s = _state.value ?: return
-        if (s.step?.let { SessionRunner.isTimed(it) } == true && !s.paused) togglePause()
+        if (s.pausable && !s.paused) togglePause()
     }
 
     fun endAndSave() = finish(partial = true)

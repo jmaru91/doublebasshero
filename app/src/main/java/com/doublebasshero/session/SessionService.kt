@@ -90,7 +90,7 @@ class SessionService : LifecycleService() {
         }
     }
 
-    /** One press = pause/resume or Ready; two presses within 400 ms = skip. */
+    /** One press = pause/resume (playing or resting) or Ready; two presses within 400 ms = skip. */
     private fun headsetPress() {
         val pending = pendingPress
         if (pending != null && pending.isActive) {
@@ -109,7 +109,8 @@ class SessionService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PAUSE -> session.togglePause()
-            ACTION_SKIP, ACTION_READY -> session.advance()
+            ACTION_SKIP -> session.advance()
+            ACTION_READY -> session.ready()
             ACTION_CLEAN -> session.rate(FormRating.CLEAN)
             ACTION_SHAKY -> session.rate(FormRating.SHAKY)
             ACTION_BROKEN -> session.rate(FormRating.BROKEN)
@@ -133,7 +134,7 @@ class SessionService : LifecycleService() {
     private fun describe(): String {
         val s = session.state.value ?: return ""
         val sec = s.elapsedMs / 1000
-        return "${s.runner.index}|${s.paused}|${s.countingIn}|$sec|${SessionRunner.pendingRating(s.runner)}|${SessionRunner.nextBpm(s.runner)}|${s.restCued}|${s.runner.tests}"
+        return "${s.runner.index}|${s.paused}|${s.countingIn}|$sec|${SessionRunner.pendingRating(s.runner)}|${SessionRunner.nextBpm(s.runner)}|${s.sitReady}|${s.runner.tests}"
     }
 
     private fun build(): Notification {
@@ -160,7 +161,14 @@ class SessionService : LifecycleService() {
                     RestKind.LONG, RestKind.SWITCH_EXERCISE -> "Long rest"
                     RestKind.FINAL -> "Done!"
                 }
-                val resting = "resting ${s.elapsedMs / 60000}:${"%02d".format((s.elapsedMs / 1000) % 60)}" + if (s.restCued) " · rest is up" else ""
+                val left = s.secondsLeft
+                val resting = when {
+                    !SessionRunner.autoStarts(r) -> "resting ${s.elapsedMs / 60000}:${"%02d".format((s.elapsedMs / 1000) % 60)}"
+                    s.paused -> "paused"
+                    left == 0L -> "time's up"
+                    else -> "${left / 60}:${"%02d".format(left % 60)} left"
+                }
+                val pause = { b.addAction(0, if (s.paused) "Resume" else "Pause", action(ACTION_PAUSE)) }
                 val answer = r.tests[step.ratedExercise]
                 if (step.test && answer == null) {
                     b.setContentTitle("Clean for all 4 minutes?")
@@ -170,6 +178,7 @@ class SessionService : LifecycleService() {
                 } else if (step.test) {
                     b.setContentTitle(if (answer == true) "Clean · next: ${nextTitle(r)}" else "Not clean · next: ${nextTitle(r)}")
                     b.setContentText(resting)
+                    if (SessionRunner.autoStarts(r)) pause()
                     b.addAction(0, "Ready", action(ACTION_READY))
                 } else if (rated == null && SessionRunner.asksRating(r)) {
                     val set = r.sets[step.ratedExercise]?.lastOrNull()
@@ -185,17 +194,31 @@ class SessionService : LifecycleService() {
                 } else if (step.nextSetOf != null) {
                     b.setContentTitle("Next set: ${SessionRunner.nextBpm(r)} BPM")
                     b.setContentText("$restName · $resting")
+                    pause()
                     b.addAction(0, "Ready", action(ACTION_READY))
                 } else {
                     b.setContentTitle("$restName · next: ${nextTitle(r)}")
                     b.setContentText(resting)
+                    pause()
                     b.addAction(0, "Ready", action(ACTION_READY))
                 }
             }
+            is Step.WarmupRest -> {
+                val left = s.secondsLeft
+                b.setContentTitle("Short rest · next: ${nextTitle(r)}")
+                b.setContentText(if (s.paused) "Warm-up done · paused" else "Warm-up done · ${left / 60}:${"%02d".format(left % 60)} left")
+                b.addAction(0, if (s.paused) "Resume" else "Pause", action(ACTION_PAUSE))
+                b.addAction(0, "Ready", action(ACTION_READY))
+            }
             is Step.SitDown -> {
                 b.setContentTitle("${Warmup.sitDownTitle(r.plan.floorWarmup)} · next: ${nextTitle(r)}")
-                b.setContentText("Warm-up · tap Ready when you're set")
-                b.addAction(0, "Ready", action(ACTION_READY))
+                if (s.sitReady) {
+                    b.setContentText("Starting in ${s.secondsLeft} s")
+                    b.addAction(0, "Start now", action(ACTION_READY))
+                } else {
+                    b.setContentText("Warm-up · tap Ready when you're set")
+                    b.addAction(0, "Ready", action(ACTION_READY))
+                }
             }
             null -> b.setContentTitle("Double Bass Hero")
             else -> {

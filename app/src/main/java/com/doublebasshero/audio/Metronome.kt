@@ -15,7 +15,7 @@ import kotlin.math.tanh
  * Sample-accurate metronome on one continuous AudioTrack stream.
  *
  * Plays quarter notes only. Beat 1 is accented: high = the bar is 16ths, lower =
- * the bar is 8ths or a rest bar. Count-in bars, chimes and the end-of-rest cue are
+ * the bar is 8ths or a rest bar. Count-in bars and chimes are
  * mixed into the same stream, and silence keeps flowing during rests so timing
  * never drifts and the service stays alive with the screen off.
  */
@@ -28,7 +28,6 @@ class Metronome {
     private val beat = tone(1000.0, 0.06, 0.8)
     private val countIn = tone(800.0, 0.06, 0.75)
     private val chime = concat(tone(880.0, 0.12, 0.6), tone(1320.0, 0.18, 0.6))
-    private val restCue = concat(tone(660.0, 0.12, 0.7), tone(990.0, 0.2, 0.7))
 
     /** Frames written so far; the beat grid is expressed in these frames. */
     @Volatile private var writtenFrames = 0L
@@ -104,7 +103,6 @@ class Metronome {
     }
 
     fun chime() = enqueue(chime)
-    fun restCue() = enqueue(restCue)
 
     private fun enqueue(s: FloatArray) {
         if (muted) return

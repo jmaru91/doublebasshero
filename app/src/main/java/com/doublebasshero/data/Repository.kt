@@ -1,6 +1,7 @@
 package com.doublebasshero.data
 
 import com.doublebasshero.engine.CapRules
+import com.doublebasshero.engine.CapStageSeed
 import com.doublebasshero.engine.Cycle
 import com.doublebasshero.engine.DayType
 import com.doublebasshero.engine.Exercise
@@ -311,6 +312,15 @@ class Repository(private val dao: TrainingDao) {
             val offset = 2 * (level.setsPerExercise - 1) // the old rule's +2 per set
             dao.saveStartBpms(dao.startBpmsNow().map { it.copy(bpm = (it.bpm + offset).coerceAtMost(level.cap)) })
             p = p.copy(startRule = 2)
+            dao.saveProfile(p)
+        }
+        if (p.startRule < 3) {
+            // One-off (Dec 2026): seeds cap stages from the last reviewed week. Remove once it has run.
+            val level = Levels.forTrueBpm(p.trueBpm)
+            val history = dao.sessionsNow().map { it.toResult() }
+            val seeded = CapStageSeed.seed(level, p.trueBpm, history, StepBacks.decode(p.stepBacks), today.weekStart())
+            dao.saveStartBpms(dao.startBpmsNow().map { it.copy(capStage = seeded[StartKey(Exercise.valueOf(it.exercise), DayType.valueOf(it.dayType))] ?: 0) })
+            p = p.copy(startRule = 3)
             dao.saveProfile(p)
         }
         if (p.noPedals && p.noPedalsUntil >= 0 && today.epoch() >= p.noPedalsUntil) {

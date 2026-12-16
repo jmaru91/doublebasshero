@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doublebasshero.data.AppData
 import com.doublebasshero.engine.BarKind
+import com.doublebasshero.engine.CapStages
+import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.DayInfo
 import com.doublebasshero.engine.DayState
 import com.doublebasshero.engine.Ramp
@@ -257,13 +259,24 @@ fun WeekStrip(d: AppData, selected: LocalDate?, onPick: (LocalDate) -> Unit) {
 }
 
 @Composable
-fun PatternCells(type: DayType, active: Int = -1, height: androidx.compose.ui.unit.Dp = 30.dp) {
-    val pattern = Patterns.forDay(type)
-    if (pattern.isEmpty()) return
+/**
+ * The pattern as cells: one per bar (at least 4, repeating), or one per beat when it
+ * changes mid-bar (Hybrid cap stages, §3.9b). [activeBeat]: beats played so far, or −1.
+ */
+fun PatternCells(type: DayType, beats: List<BarKind> = Patterns.beats(type), activeBeat: Long = -1, height: androidx.compose.ui.unit.Dp = 30.dp) {
+    if (beats.isEmpty()) return
+    val bars = beats.chunked(4)
+    val perBeat = bars.any { bar -> bar.distinct().size > 1 }
+    val cells = if (perBeat) beats.take(4) else bars.map { it.first() }.let { b -> List(maxOf(4, b.size)) { b[it % b.size] } }
+    val active = when {
+        activeBeat < 0 -> -1
+        perBeat -> (activeBeat % 4).toInt()
+        else -> ((activeBeat / 4) % cells.size).toInt()
+    }
     val color = type.color()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (0..3).forEach { i ->
-            val k = pattern[i % pattern.size]
+        cells.indices.forEach { i ->
+            val k = cells[i]
             val bg = when (k) { BarKind.SIXTEENTHS -> color; BarKind.EIGHTHS -> Color.Transparent; BarKind.REST -> C.restTile }
             val fg = when (k) { BarKind.SIXTEENTHS -> C.ink; BarKind.EIGHTHS -> color; BarKind.REST -> C.dim }
             val border = if (k == BarKind.REST) C.lineStrong else color
@@ -352,7 +365,8 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                             val top = SessionBuilder.projectedTop(plan, e)
                             Text(
                                 if (e.comebackBpm != null) "Comeback test · 4:00 at ${e.comebackBpm}, non-stop 16ths"
-                                else "${e.sets} × ${plan.setDurationSec / 60} min · " + when {
+                                else "${e.sets} × ${plan.setDurationSec(e.exercise) / 60} min · " + when {
+                                    e.capStage > 0 -> "at the cap · stage ${e.capStage}: ${CapStages.describe(Levels.byNumber(plan.level), plan.dayType, e.capStage)}"
                                     e.raisedStart && e.sets == 1 -> "one set, at the top of the ramp"
                                     e.raisedStart -> "starts higher, up to $top"
                                     plan.deload -> "no ramp"

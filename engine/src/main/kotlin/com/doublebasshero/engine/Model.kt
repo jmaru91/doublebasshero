@@ -124,6 +124,17 @@ object Patterns {
             else -> forDay(type).flatMap { bar -> List(4) { bar } }
         }
     }
+
+    /**
+     * The accent on [beat] of looping [beats], or null for a plain click: beat 1 of every bar
+     * and every change of pattern, also mid-bar (§3.9b). High for 16ths, low otherwise.
+     */
+    fun accentAt(beats: List<BarKind>, beat: Long): BarKind? {
+        if (beats.isEmpty()) return null
+        val kind = beats[(beat % beats.size).toInt()]
+        val previous = beats[(beat - 1).mod(beats.size.toLong()).toInt()]
+        return if (beat % 4 == 0L || kind != previous) kind else null
+    }
 }
 
 /** At the cap, an exercise gets harder by stages instead of faster (§3.9b). */
@@ -138,6 +149,17 @@ object CapStages {
     /** Endurance stages lengthen the set by a minute each; the other day types keep the level's. */
     fun setDurationSec(level: Level, type: DayType, stage: Int): Int =
         if (type == DayType.ENDURANCE) level.setDurationSec + 60 * stage.coerceIn(0, max(level, type)) else level.setDurationSec
+
+    /** What [stage] asks for, in a few words (Today, the week review, the Guide). */
+    fun describe(level: Level, type: DayType, stage: Int): String {
+        val s = stage.coerceIn(0, max(level, type))
+        return when {
+            s == 0 -> "normal pattern"
+            type == DayType.SPEED -> "${s + 1} bars of 16ths"
+            type == DayType.HYBRID -> if (s == 1) "half-bar 8ths and 16ths" else "1 beat of 8ths, 3 of 16ths"
+            else -> "${setDurationSec(level, type, s) / 60}:00 sets"
+        }
+    }
 }
 
 @Serializable

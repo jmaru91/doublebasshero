@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doublebasshero.engine.DayState
 import com.doublebasshero.engine.Ramp
+import com.doublebasshero.engine.CapStages
 import com.doublebasshero.engine.ReviewReason
+import com.doublebasshero.engine.StepBacks
 import com.doublebasshero.engine.StartKey
 import com.doublebasshero.engine.weekStart
 
@@ -88,6 +90,13 @@ fun ReviewScreen(vm: AppViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(rec.exercise.title, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(reason, color = rc, fontSize = 12.sp)
+                            // At the cap the stage moves (§3.9b); a start below the cap sets it back to 0.
+                            val cap = StepBacks.cap(d.level, rec.exercise, d.calendar.profile.stepBacks)
+                            val stage = if (rec.to(cap, chosen) >= cap) rec.stageTo else 0
+                            if (rec.stageFrom > 0 || stage > 0) Text(
+                                "At the cap · stage ${rec.stageFrom} → $stage" + if (stage > 0) ": ${CapStages.describe(d.level, type, stage)}" else "",
+                                color = color, fontSize = 12.sp,
+                            )
                         }
                         Text("${rec.from} → ", style = hud(20.sp))
                         Text("${rec.to(d.level.cap, chosen)}", style = hud(20.sp, color = color))

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.doublebasshero.engine.CapStages
 import com.doublebasshero.engine.DayType
 import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.Quest
@@ -231,6 +232,21 @@ private val guideSections = listOf(
     Section("The cap and day conversion", C.endurance) {
         Body("Every day type climbs toward the cap. When every exercise reaches the cap on Speed days, Speed days become Endurance days: bursting at the cap has nothing more to give. The same goes for Hybrid. After a level-up the cap rises and they come back.")
         Example("Level 5, cap 139: you burst at 139 on every exercise on Speed days, but can't hold 139 non-stop yet. Speed days turn into Endurance days until you pass the boss fight.")
+    },
+    Section("At the cap: harder, not faster", C.hybrid) {
+        Body("An exercise that spent a whole week starting at its cap, with every session Clean, is played harder on that day type the next week, one stage at a time. The BPM stays at the cap.")
+        val l4 = Levels.byNumber(4)
+        Table {
+            TableRow(listOf("Stage", "Speed", "Hybrid", "Endurance (lv 4)"), listOf(0.6f, 1f, 1.2f, 1f), header = true)
+            (1..2).forEach { st ->
+                TableRow(
+                    listOf("$st") + listOf(DayType.SPEED, DayType.HYBRID, DayType.ENDURANCE).map { CapStages.describe(l4, it, st) },
+                    listOf(0.6f, 1f, 1.2f, 1f),
+                )
+            }
+        }
+        Body("A Shaky week keeps the stage; a Broken week gives one stage back before the BPM drops. Stages start over at level up, retest, step back and comeback test, and are not played in deload weeks. On Hybrid stages the metronome accents every switch, also mid-bar.", size = 13.sp)
+        Example("Pedal Normal starts Hybrid at 119 (the cap) and every session is Clean → next week stage 1: 2 beats of 8ths, then 2 of 16ths, every bar.")
     },
     Section("Weak spots", C.bad) {
         Body("With \"Prioritize weak spots\" on (Settings), your weakest exercise gets up to twice its sets, taken from the strongest ones, so the session keeps the same length. Pedal Normal never loses sets, and an exercise already at the cap that day is never the weak spot.")

@@ -45,8 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doublebasshero.engine.BarKind
+import com.doublebasshero.engine.CapStages
 import com.doublebasshero.engine.DayType
 import com.doublebasshero.engine.FormRating
+import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.Ramp
 import com.doublebasshero.engine.RestKind
 import com.doublebasshero.engine.Rests
@@ -189,7 +191,14 @@ private fun StepHeader(s: LiveSession, step: Step) {
         is Step.Warmup -> s.runner.plan.warmup[step.index].let { ex -> Triple((if (step.rewarm) "Re-warm-up " else "") + "${step.index + 1}/${s.runner.plan.warmup.size}", ex.title, ex.subtitle) }
         is Step.SitDown -> Triple(if (step.rewarm) "Re-warm-up" else "", Warmup.sitDownTitle(s.runner.plan.floorWarmup), "Squats done.")
         is Step.WarmupRest -> Triple(if (step.rewarm) "Re-warm-up" else "", "Warm-up done", "Next: ${nextLabel(s)}")
-        is Step.Work -> Triple("Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title, step.exercise.description)
+        is Step.Work -> {
+            val stage = s.runner.plan.capStageOf(step.exercise)
+            Triple(
+                "Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title,
+                if (stage > 0) "At the cap · stage $stage: ${CapStages.describe(Levels.byNumber(s.runner.plan.level), s.runner.plan.dayType, stage)}"
+                else step.exercise.description,
+            )
+        }
         is Step.BenchmarkTest -> step.exercise?.let { Triple("Boss fight · Exercise ${step.index}/${step.count} · 4:00", it.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes") }
             ?: Triple("4:00 · non-stop 16ths", "Benchmark", "Clean form for all four minutes")
         is Step.ComebackTest -> Triple("Comeback test · 4:00", step.exercise.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes")
@@ -252,10 +261,10 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
         else HandFootGrid(ex, r.plan.warmupBars(step.index), at)
     } else {
         val pattern = SessionRunner.pattern(r)
-        val bar = if (active) pos!!.second else -1
+        val beat = if (active) pos!!.second * 4L + pos.first else -1L
         val dayType = if (step is Step.BenchmarkTest || step is Step.ComebackTest) DayType.BENCHMARK else r.plan.dayType
-        PatternCells(dayType, if (bar >= 0) bar % 4 else -1, 40.dp)
-        val kind = if (bar >= 0) pattern[bar % pattern.size] else pattern.first()
+        PatternCells(dayType, pattern, beat, 40.dp)
+        val kind = if (beat >= 0) pattern[(beat % pattern.size).toInt()] else pattern.first()
         Hud(
             when {
                 s.countingIn -> "Get ready"

@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
 import com.doublebasshero.engine.BarKind
+import com.doublebasshero.engine.Patterns
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -32,6 +33,7 @@ class Metronome {
     /** Frames written so far; the beat grid is expressed in these frames. */
     @Volatile private var writtenFrames = 0L
 
+    /** [pattern]: one entry per quarter beat. */
     private class Grid(val startFrame: Long, val framesPerBeat: Double, val pattern: List<BarKind>, val countInBeats: Int)
 
     @Volatile private var grid: Grid? = null
@@ -180,9 +182,8 @@ class Metronome {
     private fun clickFor(g: Grid, beatIndex: Long): FloatArray {
         if (beatIndex < g.countInBeats) return countIn
         val b = beatIndex - g.countInBeats
-        if (b % 4 != 0L) return beat
-        val bar = g.pattern[((b / 4) % g.pattern.size).toInt()]
-        return if (bar == BarKind.SIXTEENTHS) accentHigh else accentLow
+        val accent = Patterns.accentAt(g.pattern, b) ?: return beat
+        return if (accent == BarKind.SIXTEENTHS) accentHigh else accentLow
     }
 
     /**

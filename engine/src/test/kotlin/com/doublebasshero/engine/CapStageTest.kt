@@ -188,6 +188,28 @@ class CapStageTest {
         assertEquals(1, r.stageTo)
     }
 
+    @Test fun `each stage in words`() {
+        assertEquals("2 bars of 16ths", CapStages.describe(l4, DayType.SPEED, 1))
+        assertEquals("3 bars of 16ths", CapStages.describe(l4, DayType.SPEED, 2))
+        assertEquals("half-bar 8ths and 16ths", CapStages.describe(l4, DayType.HYBRID, 1))
+        assertEquals("1 beat of 8ths, 3 of 16ths", CapStages.describe(l4, DayType.HYBRID, 2))
+        assertEquals("3:00 sets", CapStages.describe(l4, DayType.ENDURANCE, 1))
+        assertEquals("4:00 sets", CapStages.describe(l4, DayType.ENDURANCE, 2))
+        assertEquals("4:00 sets", CapStages.describe(l6, DayType.ENDURANCE, 1))
+        assertEquals("normal pattern", CapStages.describe(l4, DayType.HYBRID, 0))
+    }
+
+    @Test fun `accents on beat 1 and on every change`() {
+        fun accents(beats: List<BarKind>, n: Int) = (0 until n).map { Patterns.accentAt(beats, it.toLong()) }
+        assertEquals(listOf(EIGHTHS, null, SIXTEENTHS, null, EIGHTHS, null, SIXTEENTHS, null), accents(Patterns.beats(DayType.HYBRID, 1), 8))
+        assertEquals(listOf(EIGHTHS, SIXTEENTHS, null, null, EIGHTHS), accents(Patterns.beats(DayType.HYBRID, 2), 5))
+        assertEquals(listOf(SIXTEENTHS, null, null, null, SIXTEENTHS), accents(Patterns.beats(DayType.ENDURANCE), 5))
+        val speed = accents(Patterns.beats(DayType.SPEED), 16)
+        assertEquals(listOf(0 to SIXTEENTHS, 4 to REST, 8 to REST, 12 to REST), speed.withIndex().filter { it.value != null }.map { it.index to it.value })
+        val hybrid = accents(Patterns.beats(DayType.HYBRID), 8)
+        assertEquals(listOf(0 to EIGHTHS, 4 to SIXTEENTHS), hybrid.withIndex().filter { it.value != null }.map { it.index to it.value }, "stage 0 sounds as before")
+    }
+
     @Test fun `stage 0 beats are the day's bars, four beats each`() {
         DayType.entries.forEach { t ->
             assertEquals(Patterns.forDay(t).flatMap { bar -> List(4) { bar } }, Patterns.beats(t), "$t")

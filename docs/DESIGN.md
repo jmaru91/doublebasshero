@@ -1,6 +1,6 @@
 # Double Bass Hero — Design Document
 
-> Status: **v0.11** (§3.9b to implement; the rest implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
+> Status: **v0.11** (implemented; see [PLAN.md](PLAN.md)). This is a living document: refine it until the rules are settled, then implement.
 > Open questions, when there are any, are listed in §9.
 
 ---

@@ -38,6 +38,8 @@ v0.2.0 adds no-pedals mode (engine rules + tests, database migration 1 → 2, Se
 
 Since then: first sets start at the True BPM (database migration 3 → 4 shifts start BPMs saved under the old rule once, keeping week-review adjustments); exercises with fewer sets than normal start higher; boss fight with every exercise of the level; per-exercise step back with comeback tests (database migration 4 → 5). Verified on the emulator: upgrade over v4 data, step back from the level map, Today showing the stepped-back exercise at its own start and cap.
 
+Cap stages (§3.9b): at the cap an exercise gets harder instead of faster; stored next to the start BPMs (database migration 6 → 7). Verified on the emulator (Speed and Endurance stages on Today and in the player) and on the phone (Hybrid stage 1 after the upgrade).
+
 Not verified yet: audio and voice by ear, headset buttons, reminders firing at their real time, the week rollover on an actual Monday.
 
 ### Debug helper

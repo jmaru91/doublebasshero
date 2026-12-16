@@ -45,6 +45,8 @@ class BossFightTest {
     @Test fun `boss fight ends at the first failed exercise`() {
         var s = SessionRunner.start(boss())
         s = playTo(s) // rest after Floor Hip
+        assertTrue(SessionRunner.waitsForAnswer(s), "the boss fight waits for the answer")
+        assertFalse(SessionRunner.waitsForAnswer(SessionRunner.answerTest(s, true)))
         s = SessionRunner.advance(SessionRunner.answerTest(s, true))
         s = playTo(s) // rest after Floor Heel-Up
         s = SessionRunner.advance(SessionRunner.answerTest(s, false))
@@ -95,6 +97,8 @@ class BossFightTest {
         val sb = mapOf(hd to StepBack(1, day, true))
         val plan = SessionBuilder.build(l4, DayType.SPEED, DayType.SPEED, 112, emptyMap(), emptyMap(), false, false, stepBacks = sb, comebacks = setOf(hd))
         val atRest = playTo(SessionRunner.start(plan)) { it is Step.Rest && it.test }
+        assertTrue(SessionRunner.waitsForAnswer(atRest), "the comeback test waits for its answer")
+        assertFalse(SessionRunner.waitsForAnswer(SessionRunner.answerTest(atRest, false)), "No is an answer too")
         val unanswered = SessionRunner.advance(atRest)
         assertNull(unanswered.tests[hd])
         assertFalse(unanswered.finished, "a comeback test never ends the session")

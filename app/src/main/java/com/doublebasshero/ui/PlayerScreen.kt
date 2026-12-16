@@ -379,8 +379,8 @@ private fun RestView(vm: AppViewModel, s: LiveSession, step: Step.Rest) {
             else -> "Ready"
         },
         { c.advance() }, color = C.text,
-        // The boss fight waits for the answer.
-        enabled = !(boss && step.test && answer == null),
+        // Waits for the set's rating, or the test's answer.
+        enabled = !SessionRunner.waitsForAnswer(r),
     )
     if (long) Spacer(Modifier.height(4.dp))
 }

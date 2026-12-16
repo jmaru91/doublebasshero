@@ -329,6 +329,16 @@ object SessionRunner {
         return !step.test && !state.plan.deload
     }
 
+    /**
+     * The current rest can't be left yet: the set's rating is required when asked (§3.7),
+     * and so is the "Clean for all 4 minutes?" answer after a boss-fight or comeback test (§3.11).
+     */
+    fun waitsForAnswer(state: RunnerState): Boolean {
+        val step = state.step as? Step.Rest ?: return false
+        if (step.test) return step.ratedExercise !in state.tests
+        return asksRating(state) && pendingRating(state) == null
+    }
+
     /** Rates the set just played; on a between-sets rest the rating sets the next BPM. */
     fun rate(state: RunnerState, rating: FormRating): RunnerState {
         if (!asksRating(state)) return state

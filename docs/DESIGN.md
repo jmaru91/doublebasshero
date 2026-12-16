@@ -173,7 +173,7 @@ At placement (and after every level-up or retest) every exercise and day type **
   | Shaky | **+0** | **+0** | **+0** |
   | Broken | **+0** | **−3** | **−4** |
 
-  - An unrated set counts as Clean for the single step, never for the double one.
+  - The rating is **required**: Ready stays locked on the rest screen until a rating is picked (the lock-screen notification offers the three ratings, so this works with the screen off too). Until then the "Next set" preview assumes Clean for the single step, never for the double one.
 - No set ever goes above the **cap**.
 
 Speed and Hybrid climb faster because fatigue doesn't build up there: on Speed days you play 1 bar and rest 3, with long rests between sets, so the limit is pure speed, not stamina. Hybrid sits in between. Endurance keeps small steps because fatigue is the point. With big steps it is easier to overshoot, so on Speed and Hybrid days a Broken set steps back one step instead of holding the BPM.
@@ -269,7 +269,7 @@ When one exercise doesn't hold at the level's speed (e.g. Floor Heel-Down at 100
 - **Comeback test:**
   - **Unlock:** same rule as the benchmark, on that exercise alone: in a (non-deload) week's Endurance sessions it reached its cap, rated Clean every time it was played. Checked by the week review.
   - **When:** the first fresh training day after the unlock (right after a rest day, not in a deload week; not on a no-pedals day if the exercise needs pedals).
-  - **Format:** that day's session is the normal one, but the exercise's sets are replaced by **one 4:00 of non-stop 16ths at `max' + 1`** (level 3: 100), with a long rest before and after. Then "Was your form clean for all 4 minutes?"
+  - **Format:** that day's session is the normal one, but the exercise's sets are replaced by **one 4:00 of non-stop 16ths at `max' + 1`** (level 3: 100), with a long rest before and after. Then "Was your form clean for all 4 minutes?": the answer is **required**, Ready stays locked until Yes or No is picked.
   - **Passed:** the exercise moves up one level and takes that level's cap (Floor Heel-Down back at level 4: cap 119); its start BPMs on every day type go to the BPM of the test just passed, the new level's minimum (back at level 4: 100), and climb from there through the week review. Its results since the step back keep counting (they are below the new cap), so the week of the test is reviewed as usual. Stepped back two levels → it needs a comeback test for each.
   - **Not passed:** it stays where it is; the test locks again until the unlock rule holds in a later week.
   - Two stepped-back exercises can have their comeback tests on the same day.
@@ -492,7 +492,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 - The accent also tells the bar type without looking: a high accent opens a bar of 16ths, a lower accent opens a bar of 8ths or a rest bar (Speed and Hybrid days).
 - The metronome keeps counting quarters through the rest bars.
 - **Rest screen:** "Short rest" or "Long rest", the time spent resting, and a **Ready** button.
-  - After every set: rate the set's form (**Clean / Shaky / Broken**). Not in deload weeks (§3.12).
+  - After every set: rate the set's form (**Clean / Shaky / Broken**). Not in deload weeks (§3.12). **Ready** stays disabled until a rating is picked.
   - Between sets of the same exercise: the next set's BPM, set by the rating (shown, not chosen).
 - **Leaving a session never loses work silently.** The close button (and Android's back gesture) pauses the session and asks:
   - **Keep going** (default);
@@ -500,7 +500,7 @@ Tapping any day of the week previews its session. Only today's session can be st
   - **Discard session** (or "Leave session" if no set was finished yet).
   For the benchmark: "Stop the test?", since it only counts if all 4 minutes are played.
 - **Boss fight:** "Boss fight · Exercise 2 of 4 · Floor Heel-Up · 120 BPM · 4:00". After each 4:00, **Clean for all 4 minutes? Yes / No**; Yes → long rest and the next exercise, No → "Boss fight lost" and the summary.
-- **Comeback test** inside a normal session: "Comeback test · Floor Heel-Down · 100 BPM · 4:00", then the same Yes / No.
+- **Comeback test** inside a normal session: "Comeback test · Floor Heel-Down · 100 BPM · 4:00", then the same Yes / No (required before Ready).
 - **Crash-safe:** see §6.3b.
 - Buttons are large so they can be hit without looking. Screen stays on; the metronome keeps playing with the screen locked (foreground service).
 

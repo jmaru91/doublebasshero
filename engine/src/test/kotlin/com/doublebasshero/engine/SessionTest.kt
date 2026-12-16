@@ -104,6 +104,18 @@ class SessionTest {
         assertTrue(SessionRunner.asksRating(normal))
     }
 
+    @Test fun `a rest that asks for a rating waits for it`() {
+        var st = SessionRunner.start(plan())
+        while (st.step !is Step.Rest) st = SessionRunner.advance(st)
+        assertTrue(SessionRunner.waitsForAnswer(st), "no rating yet: Ready is locked")
+        st = SessionRunner.rate(st, FormRating.SHAKY)
+        assertFalse(SessionRunner.waitsForAnswer(st), "rated: Ready unlocks")
+
+        var deload = SessionRunner.start(plan(deload = true))
+        while (deload.step !is Step.Rest) deload = SessionRunner.advance(deload)
+        assertFalse(SessionRunner.waitsForAnswer(deload), "deload rests ask nothing, so they don't wait")
+    }
+
     @Test fun `speed days rest long between sets`() {
         val rests = SessionRunner.steps(plan(DayType.SPEED)).filterIsInstance<Step.Rest>()
         assertTrue(rests.none { it.kind == RestKind.SHORT })

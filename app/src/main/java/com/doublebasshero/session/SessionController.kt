@@ -219,8 +219,8 @@ class SessionController(
         val s = _state.value ?: return
         if (s.outcome != null) return
         val step = s.step
-        // The boss fight waits for the answer: "No" ends it, so Ready alone can't.
-        if (step is Step.Rest && step.test && s.runner.plan.isBenchmark && step.ratedExercise !in s.runner.tests) return
+        // A rest that asks for the set's rating, or a test's "Clean for all 4 minutes?", waits for the answer.
+        if (SessionRunner.waitsForAnswer(s.runner)) return
         val finishedWork = step is Step.Work || step is Step.BenchmarkTest || step is Step.ComebackTest
         val r = SessionRunner.advance(s.runner)
         _state.value = s.copy(runner = r)

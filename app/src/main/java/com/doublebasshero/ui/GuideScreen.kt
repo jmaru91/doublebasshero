@@ -207,7 +207,7 @@ private val guideSections = listOf(
                 )
             }
         }
-        Body("An unrated set counts as Clean for the single step, never for the double one.", color = C.muted, size = 13.sp)
+        Body("Rating is required: Ready unlocks once you pick Clean, Shaky or Broken.", color = C.muted, size = 13.sp)
         Example(
             "Endurance, start 112: set 1 Clean → 114, set 2 Clean again → 118, set 3 at 118.",
             "Speed, start 112: set 1 Clean → 116, set 2 Broken → set 3 back at 112.",

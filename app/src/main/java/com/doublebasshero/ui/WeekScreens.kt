@@ -79,6 +79,7 @@ fun ReviewScreen(vm: AppViewModel) {
                     val chosen = picks[key] ?: rec.delta
                     val (reason, rc) = when (val rs = rec.reason) {
                         ReviewReason.NoSession -> "No completed session: unchanged" to C.muted
+                        ReviewReason.OneFoot -> "One foot at a time: unchanged" to C.muted
                         is ReviewReason.Broken -> "Broken on ${WD_FULL[rs.date.dayOfWeek.value - 1].take(3)}" to C.bad
                         is ReviewReason.Shaky -> "Shaky on ${WD_FULL[rs.date.dayOfWeek.value - 1].take(3)}" to C.endurance
                         is ReviewReason.HeldBack -> "+0 chosen on ${WD_FULL[rs.date.dayOfWeek.value - 1].take(3)}" to C.endurance

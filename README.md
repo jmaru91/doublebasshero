@@ -14,7 +14,7 @@ The training method follows the Art of Double Bass routine: three pillars (form,
   - a BPM ramp from set to set.
 - **Form decides**: you rate every set (Clean / Shaky / Broken). Each week the app recommends new start BPMs, and you confirm or adjust them.
 - **Benchmark and level up**: the benchmark unlocks only when every exercise reaches the level's top BPM on Endurance days, and it is scheduled on a fresh day.
-- **No-pedals mode**: for holidays and travel. Switched on in Settings, with an optional return date. Floor exercises replace Pedal Normal and keep the same session length; the benchmark waits until you're back on pedals.
+- **No-pedals mode**: for holidays and travel. Switched on in Settings, with an optional return date. Floor exercises replace Pedal Normal and keep the same session length; the benchmark waits until you're back on pedals. Without a proper seat, **one foot at a time** splits the sets between the feet, with a voice cue to switch, and keeps your start BPMs as they are.
 - **3 + 1 cycle**: three hard weeks, then a deload week. A week with fewer than 3 sessions counts as a deload.
 - **Works with the screen off**:
   - quarter-note metronome, sample-accurate, with the beat-1 accent telling you the bar type;

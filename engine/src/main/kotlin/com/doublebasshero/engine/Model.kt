@@ -96,6 +96,14 @@ object NoPedals {
     }
 }
 
+/** The foot that plays in a one-foot set (§3.13c). */
+enum class Foot(val title: String) {
+    LEFT("Left foot"),
+    RIGHT("Right foot");
+
+    val other: Foot get() = if (this == LEFT) RIGHT else LEFT
+}
+
 /** What one bar of the metronome pattern asks the player to do. */
 enum class BarKind { SIXTEENTHS, EIGHTHS, REST }
 

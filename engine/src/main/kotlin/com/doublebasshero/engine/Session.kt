@@ -38,7 +38,13 @@ data class SessionPlan(
     val noPedals: Boolean = false,
     /** Sets the warm-up tempo (0 in snapshots from older versions). */
     val trueBpm: Int = 0,
+    /** No-pedals mode, one foot at a time (§3.13c): every set but each exercise's last is split between the feet. */
+    val oneFoot: Boolean = false,
 ) {
+    /** Every set at the start BPM: deload weeks and one-foot sessions. */
+    val noRamp: Boolean get() = deload || oneFoot
+
+
     /** Deload weeks and no-pedals mode warm up on the floor (§3.6). */
     val floorWarmup: Boolean get() = deload || noPedals
 
@@ -83,15 +89,17 @@ object SessionBuilder {
         stepBacks: Map<Exercise, StepBack> = emptyMap(),
         comebacks: Set<Exercise> = emptySet(),
         capStages: Map<StartKey, Int> = emptyMap(),
+        oneFoot: Boolean = false,
     ): SessionPlan {
         require(dayType in DayType.PROGRESSING)
+        require(!oneFoot || noPedals) { "one foot at a time is part of no-pedals mode" }
         val base = if (noPedals) NoPedals.baseSets(level) else level.exercises.associateWith { level.setsPerExercise }
         fun capOf(ex: Exercise) = StepBacks.cap(level, ex, stepBacks)
         fun startOf(ex: Exercise) = StartBpms.get(startBpms, level, trueBpm, ex, dayType, capOf(ex))
         // At the cap on this day type (by its latest result, or already starting there): no extra sets.
         // A comeback test replaces the exercise's sets today, so it isn't the weak spot either.
         val capped = atCap + comebacks + base.keys.filter { startOf(it) >= capOf(it) }
-        val (sets, weak) = if (prioritizeWeak) WeaknessBalancer.balance(base, recentRatings, capped) else base to null
+        val (sets, weak) = if (prioritizeWeak && !oneFoot) WeaknessBalancer.balance(base, recentRatings, capped) else base to null
         return SessionPlan(
             level = level.number,
             dayType = dayType,
@@ -101,6 +109,7 @@ object SessionBuilder {
             withWarmup = true,
             noPedals = noPedals,
             trueBpm = trueBpm,
+            oneFoot = oneFoot,
             exercises = base.keys.map { ex ->
                 val n = sets.getValue(ex)
                 val start = startOf(ex)
@@ -150,7 +159,7 @@ object SessionBuilder {
 
     /** Highest BPM the default ramp (the day type's Clean step) reaches for an exercise. */
     fun projectedTop(plan: SessionPlan, ex: PlannedExercise): Int =
-        if (plan.deload) ex.startBpm else (ex.startBpm + Ramp.of(plan.dayType).clean * (ex.sets - 1)).coerceAtMost(plan.capOf(ex.exercise))
+        if (plan.noRamp) ex.startBpm else (ex.startBpm + Ramp.of(plan.dayType).clean * (ex.sets - 1)).coerceAtMost(plan.capOf(ex.exercise))
 }
 
 /** [LONG] is no longer built (rests between sets are always short); kept so saved interrupted sessions still load. */
@@ -230,7 +239,7 @@ object SessionRunner {
             for (s in 1..ex.sets) {
                 out += Step.Work(ex.exercise, s, ex.sets, i + 1, n)
                 out += when {
-                    s < ex.sets -> Step.Rest(RestKind.SHORT, ex.exercise, if (plan.deload) null else ex.exercise)
+                    s < ex.sets -> Step.Rest(RestKind.SHORT, ex.exercise, if (plan.noRamp) null else ex.exercise)
                     i < n - 1 -> Step.Rest(RestKind.SWITCH_EXERCISE, ex.exercise, null)
                     else -> Step.Rest(RestKind.FINAL, ex.exercise, null)
                 }
@@ -293,6 +302,47 @@ object SessionRunner {
         is Step.Work -> Patterns.beats(state.plan.dayType, state.plan.capStageOf(step.exercise))
         is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.beats(DayType.BENCHMARK)
         else -> emptyList()
+    }
+
+    /** [step] is split between the feet (§3.13c): every set but the exercise's last, which both feet play. */
+    fun isOneFoot(plan: SessionPlan, step: Step?): Boolean = plan.oneFoot && step is Step.Work && step.set < step.of
+
+    /**
+     * The foot that plays [elapsedMs] into the current one-foot set, or null when both play.
+     * Odd sets start with the left foot, even sets with the right. Speed: the feet take turns burst by
+     * burst, and the rest bars already show the next one. Otherwise they switch once, at the
+     * pattern's start nearest to half the set. [patternFromMs]: where in the set the pattern
+     * last started (after a pause the metronome starts it over).
+     */
+    fun foot(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0): Foot? {
+        val step = state.step as? Step.Work ?: return null
+        if (!isOneFoot(state.plan, step)) return null
+        val first = if (step.set % 2 == 1) Foot.LEFT else Foot.RIGHT
+        val beats = pattern(state, step)
+        val beatMs = 60_000.0 / bpm(state, step)
+        val patternMs = beats.size * beatMs
+        val total = stepMillis(state.plan, step)
+        if (state.plan.dayType == DayType.SPEED) {
+            val played = (elapsedMs - patternFromMs).coerceAtLeast(0)
+            val cycle = (played / patternMs).toInt()
+            val inBurst = played - cycle * patternMs < beats.count { it != BarKind.REST } * beatMs
+            val nextStarts = patternFromMs + (cycle + 1) * patternMs
+            val turn = (patternFromMs / patternMs).toInt() + cycle + if (inBurst || nextStarts >= total) 0 else 1
+            return if (turn % 2 == 0) first else first.other
+        }
+        val half = total / 2.0
+        val switchMs = if (patternFromMs >= half) half else patternFromMs + Math.round((half - patternFromMs) / patternMs) * patternMs
+        return if (elapsedMs < switchMs) first else first.other
+    }
+
+    /**
+     * The foot the voice has to name by now: one bar before the half-set switch, so there is time
+     * to change; on Speed right after a burst, at the start of the rest bars.
+     */
+    fun footToAnnounce(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0): Foot? {
+        if (!isOneFoot(state.plan, state.step)) return null
+        val lead = if (state.plan.dayType == DayType.SPEED) 0L else 4 * 60_000L / bpm(state)
+        return foot(state, elapsedMs + lead, patternFromMs)
     }
 
     /** Moves past the current step: logs a finished set, applies the chosen ramp. */
@@ -448,6 +498,7 @@ object SessionRunner {
         level = state.plan.level,
         deload = state.plan.deload,
         partial = partial,
+        oneFoot = state.plan.oneFoot,
         exercises = state.plan.exercises.mapNotNull { pe -> state.sets[pe.exercise]?.let { ExerciseResult(pe.exercise, it) } },
     )
 }

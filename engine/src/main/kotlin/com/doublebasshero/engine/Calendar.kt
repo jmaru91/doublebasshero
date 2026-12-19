@@ -25,12 +25,16 @@ data class Profile(
     val noPedals: Boolean = false,
     /** Back with pedals from this day on (the mode switches itself off); null = until turned off. */
     val noPedalsUntil: LocalDate? = null,
+    /** In no-pedals mode, one foot at a time (§3.13c). */
+    val oneFoot: Boolean = false,
     /** Exercises moved back on their own (§3.11c). */
     val stepBacks: Map<Exercise, StepBack> = emptyMap(),
 ) {
     val level: Level get() = Levels.forTrueBpm(trueBpm)
 
     fun noPedalsOn(date: LocalDate): Boolean = noPedals && (noPedalsUntil == null || date < noPedalsUntil)
+
+    fun oneFootOn(date: LocalDate): Boolean = oneFoot && noPedalsOn(date)
 }
 
 data class DayInfo(
@@ -133,11 +137,11 @@ class TrainingCalendar(
 
     /**
      * A stepped-back exercise's comeback test (§3.11c), once unlocked: the first fresh day,
-     * and not on a no-pedals day if the exercise needs pedals.
+     * not on a no-pedals day if the exercise needs pedals, and never on a one-foot day.
      */
     fun comebackDay(ex: Exercise): LocalDate? {
         if (profile.stepBacks[ex]?.comebackUnlocked != true) return null
-        return nextFreshDay { info -> (!info.noPedals || ex in NoPedals.exercises(level)) && info.date != benchmarkDay }
+        return nextFreshDay { info -> (!info.noPedals || ex in NoPedals.exercises(level)) && !profile.oneFootOn(info.date) && info.date != benchmarkDay }
     }
 
     fun comebacksOn(date: LocalDate): Set<Exercise> = profile.stepBacks.keys.filter { comebackDay(it) == date }.toSet()
@@ -161,9 +165,9 @@ class TrainingCalendar(
     fun sessionsIn(weekStart: LocalDate): List<SessionResult> =
         history.filter { it.date >= weekStart && it.date < weekStart.plusWeeks(1) }
 
-    /** Ratings of the last two weeks, per exercise, for weakness balancing. Deload sessions don't count (§3.12). */
+    /** Ratings of the last two weeks, per exercise, for weakness balancing. Deload (§3.12) and one-foot (§3.13c) sessions don't count. */
     fun recentRatings(): Map<Exercise, List<FormRating>> =
-        history.filter { it.date >= today.minusDays(14) && it.level == level.number && !it.deload }
+        history.filter { it.date >= today.minusDays(14) && it.level == level.number && !it.deload && !it.oneFoot }
             .flatMap { it.exercises }
             .groupBy({ it.exercise }, { r -> r.sets.mapNotNull { it.rating } })
             .mapValues { (_, v) -> v.flatten() }
@@ -196,6 +200,7 @@ class TrainingCalendar(
                 stepBacks = profile.stepBacks,
                 comebacks = if (info.deload) emptySet() else comebacksOn(date),
                 capStages = capStages,
+                oneFoot = profile.oneFootOn(date),
             )
             else -> null
         }

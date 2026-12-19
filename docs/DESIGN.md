@@ -387,6 +387,20 @@ For periods without pedals (holidays, travel), switched on and off in Settings, 
   - Speed/Hybrid days turned into Endurance stay that way: the cap rules look at the latest session in which each exercise was actually played, so floor-only sessions don't undo them.
 - **What does move:** the floor exercises progress through the week review as usual, and the sessions count for the cycle.
 
+### 3.13c One foot at a time
+
+An option of no-pedals mode, for when there is no proper seat either and balancing on both moving feet isn't possible. Shown in Settings under no-pedals mode, and switched off with it (return date included).
+
+- **One-foot sets:** every set but the last of each exercise. One foot plays, the other stays planted. At the same BPM the playing foot plays **8ths**, exactly its share of the alternating 16ths (on Hybrid's 8ths bars: quarters).
+- **Who plays:** odd sets start with the left foot, even sets with the right.
+  - **Endurance, Hybrid:** the feet switch once, at the start of the pattern nearest to half the set (2:00 set: 1:00 per foot). The voice names the foot one bar before; with voice prompts off, a chime.
+  - **Speed:** the feet take turns burst by burst; the voice names the next one as the rest bars begin.
+  - **After a pause** the metronome starts its pattern over, and the turns follow it.
+- **Last set:** both feet, alternating as usual, to keep the coordination.
+- **No ramp:** every set at the start BPM. Weakness balancing is off; cap stages and the deload's half sets work as usual.
+- **What doesn't move:** the sets are rated, but the ratings are only kept in the history. One-foot sessions are left out of the week review (start BPMs and cap stages stay), the cap and day-conversion rules, the benchmark and comeback unlocks, and the last two weeks' form. No comeback test is scheduled on a one-foot day.
+- **What does move:** they count for the cycle like any session.
+
 ### 3.14 Other rules from the PDF
 
 - Recommended 3–5 training days a week, 30–45 min per session.
@@ -655,7 +669,7 @@ The whole session must work with the screen off and the phone on the floor or a 
 - Rest days (re-runs the week recommendation).
 - Notifications: reminder time per weekday, missed-session time, one toggle per type (§6.8).
 - Session: voice prompts.
-- Training: prioritize weak spots, no-pedals mode (with optional return date).
+- Training: prioritize weak spots, no-pedals mode (with optional return date, and one foot at a time).
 - Weakness balancing on/off.
 - Data export/import (backup).
 

@@ -439,8 +439,13 @@ fun SettingsScreen(vm: AppViewModel) {
                 "No-pedals mode",
                 "Floor exercises only, for when you're away from your pedals (e.g. on holiday). Same session length.",
                 p.noPedals,
-            ) { on -> vm.updateSettings { it.copy(noPedals = on, noPedalsUntil = -1) } }
+            ) { on -> vm.updateSettings { it.copy(noPedals = on, noPedalsUntil = -1, oneFoot = false) } }
             if (p.noPedals) {
+                ToggleRow(
+                    "One foot at a time",
+                    "For when you can't balance as usual: half of each set per foot, the last set with both. No ramp; start BPMs stay as they are.",
+                    p.oneFoot,
+                ) { on -> vm.updateSettings { it.copy(oneFoot = on) } }
                 val today = LocalDate.now()
                 val until = p.noPedalsUntil.takeIf { it >= 0 }?.let { LocalDate.ofEpochDay(it) }
                 Row(verticalAlignment = Alignment.CenterVertically) {

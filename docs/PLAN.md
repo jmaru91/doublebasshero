@@ -40,6 +40,8 @@ Since then: first sets start at the True BPM (database migration 3 → 4 shifts 
 
 Cap stages (§3.9b): at the cap an exercise gets harder instead of faster; stored next to the start BPMs (database migration 6 → 7). Verified on the emulator (Speed and Endurance stages on Today and in the player) and on the phone (Hybrid stage 1 after the upgrade).
 
+One foot at a time (§3.13c): an option of no-pedals mode (database migration 7 → 8). Engine rules unit-tested; the app build, the migration and the voice cues still have to be checked on the emulator or phone.
+
 Not verified yet: audio and voice by ear, headset buttons, reminders firing at their real time, the week rollover on an actual Monday.
 
 ### Debug helper

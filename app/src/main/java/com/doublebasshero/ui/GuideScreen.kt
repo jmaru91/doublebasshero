@@ -291,6 +291,7 @@ private val guideSections = listOf(
     Section("No-pedals mode", C.hybrid) {
         Body("Away from your pedals (holidays, travel)? Turn on no-pedals mode in Settings, with an optional return date. Pedal Normal's sets are spread over the floor exercises, so the session keeps its length.")
         Body("Pedal Normal's start BPMs stay frozen and the boss fight waits for the pedals; the floor exercises progress as usual.", size = 13.sp)
+        Body("No proper seat either? Turn on \"One foot at a time\" under it: each foot plays half of every set in 8ths, at the same BPM, while the other stays planted; on Speed days they take turns burst by burst. The voice tells you when to change. The last set of each exercise is for both feet. No ramp, and these sessions don't change your start BPMs.", size = 13.sp)
         Example("Level 4 without pedals: Floor Hip 4 sets, Floor Heel-Up 4, Floor Heel-Down 4.")
     },
     Section("Interrupted sessions", C.speed) {

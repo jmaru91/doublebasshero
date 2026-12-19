@@ -14,6 +14,8 @@ import com.doublebasshero.data.encodeComebacks
 import com.doublebasshero.data.encodeRunner
 import com.doublebasshero.data.encodeSets
 import com.doublebasshero.data.epoch
+import com.doublebasshero.engine.DayType
+import com.doublebasshero.engine.Foot
 import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.RestKind
 import com.doublebasshero.engine.Rests
@@ -49,6 +51,8 @@ data class LiveSession(
     val sitReady: Boolean = false,
     /** A rest whose time is up still waits for the rating (or the test's answer). */
     val held: Boolean = false,
+    /** Where in the step the metronome's pattern last started: 0, or the moment of the last resume. */
+    val patternFromMs: Long = 0,
     val outcome: Outcome? = null,
     val tick: Long = 0,
 ) {
@@ -63,6 +67,9 @@ data class LiveSession(
         step is Step.SitDown -> Rests.SIT_DOWN_COUNTDOWN_SEC - elapsedMs / 1000
         else -> stepSeconds - elapsedMs / 1000
     }.coerceAtLeast(0)
+
+    /** The foot that plays now in a one-foot set; null when both play. */
+    val foot: Foot? get() = SessionRunner.foot(runner, maxOf(elapsedMs, patternFromMs), patternFromMs)
 
     /** Exact length of a timed step (warm-up: whole passes of the pattern). */
     val stepMillis: Long get() = step?.let { SessionRunner.stepMillis(runner.plan, it) } ?: 0
@@ -87,6 +94,9 @@ class SessionController(
 
     /** Wall-clock (elapsedRealtime) when the current step's timer started, adjusted for pauses. */
     private var stepStart = 0L
+
+    /** The last foot named by the voice in this set. */
+    private var announcedFoot: Foot? = null
 
     private val voice get() = prefs()?.voicePrompts != false
 
@@ -140,6 +150,7 @@ class SessionController(
         setsJson = encodeSets(r.sets),
         snapshot = if (status == SessionStatus.IN_PROGRESS) encodeRunner(r) else null,
         comeback = encodeComebacks(SessionRunner.comebackResults(r)),
+        oneFoot = r.plan.oneFoot,
     )
 
     private fun persist() {
@@ -164,13 +175,23 @@ class SessionController(
             }
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), countIn)
             stepStart = SystemClock.elapsedRealtime() + delayMs
-            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, sitReady = false, held = false, paused = false)
+            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, sitReady = false, held = false, paused = false, patternFromMs = 0)
         } else {
             metronome.silence()
             stepStart = SystemClock.elapsedRealtime()
             _state.value = s.copy(elapsedMs = 0, countingIn = false, sitReady = false, held = false, paused = false)
         }
+        announcedFoot = SessionRunner.foot(s.runner, 0)
         if (announce) announce(step, s.runner)
+    }
+
+    /** One-foot sets: names the foot when it is time to change (a chime with the voice off). */
+    private fun cueFoot(s: LiveSession, elapsed: Long) {
+        val foot = SessionRunner.footToAnnounce(s.runner, elapsed, s.patternFromMs) ?: return
+        if (foot == announcedFoot) return
+        announcedFoot = foot
+        if (voice) speakerSay("${foot.title}.")
+        else if (s.runner.plan.dayType != DayType.SPEED) metronome.chime()
     }
 
     private fun announce(step: Step, r: RunnerState) {
@@ -182,7 +203,8 @@ class SessionController(
                 }
                 is Step.SitDown -> Warmup.sitDownTitle(r.plan.floorWarmup) + "."
                 is Step.WarmupRest -> "Rest."
-                is Step.Work -> "${step.exercise.title}. Set ${step.set} of ${step.of}. ${SessionRunner.bpm(r, step)}."
+                is Step.Work -> "${step.exercise.title}. Set ${step.set} of ${step.of}. ${SessionRunner.bpm(r, step)}." +
+                    if (r.plan.oneFoot) SessionRunner.foot(r, 0)?.let { " ${it.title} first." } ?: " Both feet." else ""
                 is Step.BenchmarkTest -> step.exercise?.let { "Boss fight. ${it.title}. Four minutes at ${step.bpm}." } ?: "Benchmark. Four minutes at ${step.bpm}."
                 is Step.ComebackTest -> "Comeback test. ${step.exercise.title}. Four minutes at ${step.bpm}."
                 is Step.Rest -> when (step.kind) {
@@ -211,6 +233,7 @@ class SessionController(
                 advance()
                 return
             }
+            if (!counting) cueFoot(s, elapsed)
             _state.value = s.copy(elapsedMs = if (counting) 0 else elapsed, countingIn = counting, tick = s.tick + 1)
         } else if (step is Step.SitDown) {
             if (s.sitReady && elapsed >= Rests.SIT_DOWN_COUNTDOWN_SEC * 1000L) {
@@ -276,7 +299,7 @@ class SessionController(
         if (s.paused) {
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), 4)
             stepStart = SystemClock.elapsedRealtime() + delayMs - s.elapsedMs
-            _state.value = s.copy(paused = false, countingIn = true)
+            _state.value = s.copy(paused = false, countingIn = true, patternFromMs = s.elapsedMs)
         } else {
             metronome.silence()
             _state.value = s.copy(paused = true)

@@ -20,6 +20,8 @@ data class SessionResult(
     val deload: Boolean,
     val partial: Boolean,
     val exercises: List<ExerciseResult>,
+    /** Played one foot at a time (§3.13c): counts for the cycle, not for reviews, caps or form. */
+    val oneFoot: Boolean = false,
 ) {
     fun of(exercise: Exercise): ExerciseResult? = exercises.firstOrNull { it.exercise == exercise }
 }
@@ -73,6 +75,8 @@ object StartBpms {
 
 sealed interface ReviewReason {
     data object NoSession : ReviewReason
+    /** Only one-foot sessions (§3.13c): the start BPM is held. */
+    data object OneFoot : ReviewReason
     data class Broken(val date: LocalDate) : ReviewReason
     data class Shaky(val date: LocalDate) : ReviewReason
     data class HeldBack(val date: LocalDate) : ReviewReason
@@ -111,9 +115,10 @@ object WeeklyReview {
     ): List<Recommendation> =
         DayType.PROGRESSING.flatMap { type ->
             val steps = Ramp.of(type)
-            val sessions = week.filter { it.dayType == type && !it.deload && it.level == level.number }.sortedBy { it.date }
+            val played = week.filter { it.dayType == type && !it.deload && it.level == level.number }.sortedBy { it.date }
+            val (oneFoot, sessions) = played.partition { it.oneFoot }
             // The level's exercises plus any floor exercise played in no-pedals mode.
-            val exercises = (level.exercises + sessions.flatMap { s -> s.exercises.map { it.exercise } }).distinct().sortedBy { it.ordinal }
+            val exercises = (level.exercises + played.flatMap { s -> s.exercises.map { it.exercise } }).distinct().sortedBy { it.ordinal }
             exercises.map { ex ->
                 val cap = StepBacks.cap(level, ex, stepBacks)
                 val from = StartBpms.get(startBpms, level, trueBpm, ex, type, cap)
@@ -121,7 +126,7 @@ object WeeklyReview {
                 val results = sessions.mapNotNull { s ->
                     s.of(ex)?.takeIf { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) }?.let { s to it }
                 }
-                if (results.isEmpty()) return@map Recommendation(ex, type, from, 0, ReviewReason.NoSession, stage, stage)
+                if (results.isEmpty()) return@map Recommendation(ex, type, from, 0, if (oneFoot.any { it.of(ex) != null }) ReviewReason.OneFoot else ReviewReason.NoSession, stage, stage)
                 val broken = results.firstOrNull { it.second.rating == FormRating.BROKEN }
                 val shaky = results.firstOrNull { it.second.rating == FormRating.SHAKY }
                 // A non-clean set before the last one stopped the ramp: hold the start BPM.
@@ -187,7 +192,7 @@ object CapRules {
         history: List<SessionResult>,
         stepBacks: Map<Exercise, StepBack> = emptyMap(),
     ): Int? =
-        history.filter { it.dayType == type && it.level == level.number && !it.deload }
+        history.filter { it.dayType == type && it.level == level.number && !it.deload && !it.oneFoot }
             .filter { s -> s.of(ex)?.let { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) } == true }
             .maxByOrNull { it.date }?.of(ex)?.topBpm
 
@@ -219,7 +224,7 @@ object CapRules {
 
     /** In the week's Endurance sessions [ex] reached its cap and was rated Clean every time it was played. */
     private fun clearedOnEndurance(level: Level, ex: Exercise, stepBacks: Map<Exercise, StepBack>, week: List<SessionResult>): Boolean {
-        val played = week.filter { it.dayType == DayType.ENDURANCE && it.level == level.number && !it.deload }
+        val played = week.filter { it.dayType == DayType.ENDURANCE && it.level == level.number && !it.deload && !it.oneFoot }
             .mapNotNull { s -> s.of(ex)?.takeIf { r -> r.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, r) } }
         return played.isNotEmpty() && played.any { it.topBpm >= StepBacks.cap(level, ex, stepBacks) } && played.all { it.rating == FormRating.CLEAN }
     }

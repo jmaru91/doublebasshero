@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.doublebasshero.engine.BarKind
 import com.doublebasshero.engine.CapStages
 import com.doublebasshero.engine.DayType
+import com.doublebasshero.engine.Foot
 import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.Ramp
@@ -195,7 +196,9 @@ private fun StepHeader(s: LiveSession, step: Step) {
             val stage = s.runner.plan.capStageOf(step.exercise)
             Triple(
                 "Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title,
-                if (stage > 0) "At the cap · stage $stage: ${CapStages.describe(Levels.byNumber(s.runner.plan.level), s.runner.plan.dayType, stage)}"
+                if (s.runner.plan.oneFoot) {
+                    if (SessionRunner.isOneFoot(s.runner.plan, step)) "8ths with one foot, the other planted" else "Last set: both feet, alternating as usual"
+                } else if (stage > 0) "At the cap · stage $stage: ${CapStages.describe(Levels.byNumber(s.runner.plan.level), s.runner.plan.dayType, stage)}"
                 else step.exercise.description,
             )
         }
@@ -263,17 +266,23 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
         val pattern = SessionRunner.pattern(r)
         val beat = if (active) pos!!.second * 4L + pos.first else -1L
         val dayType = if (step is Step.BenchmarkTest || step is Step.ComebackTest) DayType.BENCHMARK else r.plan.dayType
-        PatternCells(dayType, pattern, beat, 40.dp)
+        val foot = s.foot
+        PatternCells(dayType, pattern, beat, 40.dp, oneFoot = foot != null)
         val kind = if (beat >= 0) pattern[(beat % pattern.size).toInt()] else pattern.first()
         Hud(
             when {
                 s.countingIn -> "Get ready"
                 dayType == DayType.SPEED -> if (kind == BarKind.REST) "Rest" else "Play!"
-                dayType == DayType.HYBRID -> if (kind == BarKind.EIGHTHS) "8ths" else "16ths"
-                else -> "Non-stop 16ths"
+                dayType == DayType.HYBRID -> when {
+                    foot == null -> if (kind == BarKind.EIGHTHS) "8ths" else "16ths"
+                    else -> if (kind == BarKind.EIGHTHS) "Quarters" else "8ths"
+                }
+                else -> if (foot != null) "Non-stop 8ths" else "Non-stop 16ths"
             },
             40.sp, if (kind == BarKind.REST && !s.countingIn) C.dim else color, italic = true,
         )
+        // One-foot sets: who plays now (on Speed's rest bars, who plays next).
+        foot?.let { Hud(it.title, 34.sp, if (it == Foot.LEFT) C.left else C.speed, align = TextAlign.Center) }
     }
 }
 
@@ -463,6 +472,7 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
         }
         Body(
             if (r.plan.deload) "Deload sessions aren't rated: they're for recovery, and they don't count toward the week review or your form."
+            else if (r.plan.oneFoot) "One-foot sessions count for your cycle, but not toward the week review: your start BPMs stay as they are."
             else "Each exercise's rating is the average of its sets. It feeds next week's review, where the app recommends your new start BPMs.",
         )
         val comebacks = SessionRunner.comebackResults(r)

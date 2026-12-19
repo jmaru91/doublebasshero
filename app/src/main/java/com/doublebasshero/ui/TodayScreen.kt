@@ -262,8 +262,9 @@ fun WeekStrip(d: AppData, selected: LocalDate?, onPick: (LocalDate) -> Unit) {
 /**
  * The pattern as cells: one per bar (at least 4, repeating), or one per beat when it
  * changes mid-bar (Hybrid cap stages, §3.9b). [activeBeat]: beats played so far, or −1.
+ * [oneFoot]: labels what a single foot plays, half the notes (§3.13c).
  */
-fun PatternCells(type: DayType, beats: List<BarKind> = Patterns.beats(type), activeBeat: Long = -1, height: androidx.compose.ui.unit.Dp = 30.dp) {
+fun PatternCells(type: DayType, beats: List<BarKind> = Patterns.beats(type), activeBeat: Long = -1, height: androidx.compose.ui.unit.Dp = 30.dp, oneFoot: Boolean = false) {
     if (beats.isEmpty()) return
     val bars = beats.chunked(4)
     val perBeat = bars.any { bar -> bar.distinct().size > 1 }
@@ -285,7 +286,7 @@ fun PatternCells(type: DayType, beats: List<BarKind> = Patterns.beats(type), act
                     .clip(RoundedCornerShape(7.dp)).background(bg)
                     .border(if (active == i) 3.dp else 1.dp, if (active == i) C.text else border, RoundedCornerShape(7.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Text(when (k) { BarKind.SIXTEENTHS -> "16THS"; BarKind.EIGHTHS -> "8THS"; BarKind.REST -> "REST" }, style = hud(13.sp, FontWeight.Bold, fg)) }
+            ) { Text(when (k) { BarKind.SIXTEENTHS -> if (oneFoot) "8THS" else "16THS"; BarKind.EIGHTHS -> if (oneFoot) "4THS" else "8THS"; BarKind.REST -> "REST" }, style = hud(13.sp, FontWeight.Bold, fg)) }
         }
     }
 }
@@ -328,7 +329,8 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
             info.state == DayState.MAKEUP -> "Make-up session on one of your usual days off." to C.endurance
             info.noPedals && info.type.isTraining && info.session == null ->
                 "No-pedals mode: floor exercises only, same session length" +
-                    (d.calendar.profile.noPedalsUntil?.let { ", until ${it.minusDays(1).label()}." } ?: ".") to C.speedSoft
+                    (d.calendar.profile.noPedalsUntil?.let { ", until ${it.minusDays(1).label()}." } ?: ".") +
+                    (if (d.calendar.profile.oneFootOn(sel)) " One foot at a time: 8ths with one foot, then the other; the last set of each exercise with both." else "") to C.speedSoft
             else -> null
         }
         note?.let { (t, c) -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF1C2433)).padding(10.dp)) { Body(t, color = c, size = 13.sp) } }
@@ -370,6 +372,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                                     e.raisedStart && e.sets == 1 -> "one set, at the top of the ramp"
                                     e.raisedStart -> "starts higher, up to $top"
                                     plan.deload -> "no ramp"
+                                    plan.oneFoot -> if (e.sets > 1) "one foot at a time, last set both" else "both feet"
                                     top > e.startBpm -> "+${Ramp.of(plan.dayType).clean} per set, up to $top"
                                     else -> "at the cap"
                                 },

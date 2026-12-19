@@ -66,6 +66,7 @@ fun ProfileEntity.toProfile() = Profile(
     noPedals = noPedals,
     noPedalsUntil = noPedalsUntil.takeIf { it >= 0 }?.let { day(it) },
     stepBacks = StepBacks.decode(stepBacks),
+    oneFoot = oneFoot,
 )
 
 fun ProfileEntity.notificationPrefs() = NotificationPrefs(
@@ -82,6 +83,7 @@ fun SessionEntity.toResult() = SessionResult(
     deload = deload,
     partial = status == SessionStatus.PARTIAL,
     exercises = decodeSets(setsJson).map { (ex, sets) -> ExerciseResult(ex, sets) },
+    oneFoot = oneFoot,
 )
 
 fun SessionEntity.toSaved() = SavedSession(DayType.valueOf(slot), toResult())
@@ -315,7 +317,7 @@ class Repository(private val dao: TrainingDao) {
         }
         if (p.noPedals && p.noPedalsUntil >= 0 && today.epoch() >= p.noPedalsUntil) {
             // Back with pedals: the mode switched itself off.
-            p = p.copy(noPedals = false, noPedalsUntil = -1)
+            p = p.copy(noPedals = false, noPedalsUntil = -1, oneFoot = false)
             dao.saveProfile(p)
         }
         val current = today.weekStart()

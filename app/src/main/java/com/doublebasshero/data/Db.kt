@@ -57,6 +57,8 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "1") val startRule: Int = 3,
     /** Exercises moved back on their own, encoded by StepBacks.encode (§3.11c). */
     @ColumnInfo(defaultValue = "") val stepBacks: String = "",
+    /** In no-pedals mode, one foot at a time (§3.13c). */
+    @ColumnInfo(defaultValue = "0") val oneFoot: Boolean = false,
 )
 
 @Entity(tableName = "start_bpm", primaryKeys = ["exercise", "dayType"])
@@ -94,6 +96,8 @@ data class SessionEntity(
     val benchmarkPassed: Boolean? = null,
     /** Comeback tests played in this session: "FLOOR_HEEL_DOWN:1" passed, ":0" not passed; comma separated. */
     @ColumnInfo(defaultValue = "") val comeback: String = "",
+    /** Played one foot at a time: left out of reviews, caps and form. */
+    @ColumnInfo(defaultValue = "0") val oneFoot: Boolean = false,
 )
 
 @Entity(tableName = "week_override")
@@ -179,7 +183,7 @@ interface TrainingDao {
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -230,9 +234,17 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v8: one foot at a time in no-pedals mode. */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN oneFoot INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE session ADD COLUMN oneFoot INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
     }
 }

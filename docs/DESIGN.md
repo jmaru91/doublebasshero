@@ -395,7 +395,7 @@ An option of no-pedals mode, for when there is no proper seat either and balanci
 - **Who plays:** odd sets start with the left foot, even sets with the right.
   - **Endurance, Hybrid:** the feet switch once, at the start of the pattern nearest to half the set (2:00 set: 1:00 per foot). The voice names the foot one bar before; with voice prompts off, a chime.
   - **Speed:** the feet take turns burst by burst; the voice names the next one as the rest bars begin.
-  - **After a pause** the metronome starts its pattern over, and the turns follow it.
+  - **After a pause** the metronome starts its pattern over, and the turns follow it. On Speed a burst cut short starts over with the same foot; after a pause in the rest bars the foot already named plays next.
 - **Last set:** both feet, alternating as usual, to keep the coordination.
 - **No ramp:** every set at the start BPM. Weakness balancing is off; cap stages and the deload's half sets work as usual.
 - **What doesn't move:** the sets are rated, but the ratings are only kept in the history. One-foot sessions are left out of the week review (start BPMs and cap stages stay), the cap and day-conversion rules, the benchmark and comeback unlocks, and the last two weeks' form. No comeback test is scheduled on a one-foot day.

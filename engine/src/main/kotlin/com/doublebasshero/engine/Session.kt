@@ -44,7 +44,6 @@ data class SessionPlan(
     /** Every set at the start BPM: deload weeks and one-foot sessions. */
     val noRamp: Boolean get() = deload || oneFoot
 
-
     /** Deload weeks and no-pedals mode warm up on the floor (§3.6). */
     val floorWarmup: Boolean get() = deload || noPedals
 
@@ -311,38 +310,59 @@ object SessionRunner {
      * The foot that plays [elapsedMs] into the current one-foot set, or null when both play.
      * Odd sets start with the left foot, even sets with the right. Speed: the feet take turns burst by
      * burst, and the rest bars already show the next one. Otherwise they switch once, at the
-     * pattern's start nearest to half the set. [patternFromMs]: where in the set the pattern
-     * last started (after a pause the metronome starts it over).
+     * pattern's start nearest to half the set. After a pause the metronome starts the pattern over:
+     * [patternFromMs] is where in the set, [patternFoot] who plays its first burst ([footOnResume]).
      */
-    fun foot(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0): Foot? {
+    fun foot(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0, patternFoot: Foot? = null): Foot? {
         val step = state.step as? Step.Work ?: return null
         if (!isOneFoot(state.plan, step)) return null
         val first = if (step.set % 2 == 1) Foot.LEFT else Foot.RIGHT
-        val beats = pattern(state, step)
-        val beatMs = 60_000.0 / bpm(state, step)
-        val patternMs = beats.size * beatMs
+        // While counting in after a pause the clock is still before the pattern's start.
+        val at = maxOf(elapsedMs, patternFromMs)
+        val patternMs = patternMillis(state, step)
         val total = stepMillis(state.plan, step)
         if (state.plan.dayType == DayType.SPEED) {
-            val played = (elapsedMs - patternFromMs).coerceAtLeast(0)
-            val cycle = (played / patternMs).toInt()
-            val inBurst = played - cycle * patternMs < beats.count { it != BarKind.REST } * beatMs
-            val nextStarts = patternFromMs + (cycle + 1) * patternMs
-            val turn = (patternFromMs / patternMs).toInt() + cycle + if (inBurst || nextStarts >= total) 0 else 1
-            return if (turn % 2 == 0) first else first.other
+            val cycle = ((at - patternFromMs) / patternMs).toInt()
+            val next = nextBurst(state, step, at - patternFromMs)
+            // Nothing follows the set's last burst: its rest bars don't name the other foot.
+            val turn = if (patternFromMs + next * patternMs >= total) cycle else next
+            val start = patternFoot ?: first
+            return if (turn % 2 == 0) start else start.other
         }
         val half = total / 2.0
         val switchMs = if (patternFromMs >= half) half else patternFromMs + Math.round((half - patternFromMs) / patternMs) * patternMs
-        return if (elapsedMs < switchMs) first else first.other
+        return if (at < switchMs) first else first.other
+    }
+
+    /**
+     * Speed, paused at [elapsedMs]: the foot that plays the first burst after the pause. A burst cut
+     * short starts over with the same foot; in the rest bars it is the next foot's turn.
+     */
+    fun footOnResume(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0, patternFoot: Foot? = null): Foot? {
+        val step = state.step as? Step.Work ?: return null
+        if (!isOneFoot(state.plan, step) || state.plan.dayType != DayType.SPEED) return null
+        val start = patternFoot ?: foot(state, 0) ?: return null
+        return if (nextBurst(state, step, (elapsedMs - patternFromMs).coerceAtLeast(0)) % 2 == 0) start else start.other
+    }
+
+    private fun patternMillis(state: RunnerState, step: Step.Work): Double = pattern(state, step).size * 60_000.0 / bpm(state, step)
+
+    /** Speed, [playedMs] after the pattern started: the burst being played, or in the rest bars the one after them (from 0). */
+    private fun nextBurst(state: RunnerState, step: Step.Work, playedMs: Long): Int {
+        val patternMs = patternMillis(state, step)
+        val burstMs = pattern(state, step).count { it != BarKind.REST } * 60_000.0 / bpm(state, step)
+        val cycle = (playedMs / patternMs).toInt()
+        return if (playedMs - cycle * patternMs < burstMs) cycle else cycle + 1
     }
 
     /**
      * The foot the voice has to name by now: one bar before the half-set switch, so there is time
      * to change; on Speed right after a burst, at the start of the rest bars.
      */
-    fun footToAnnounce(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0): Foot? {
+    fun footToAnnounce(state: RunnerState, elapsedMs: Long, patternFromMs: Long = 0, patternFoot: Foot? = null): Foot? {
         if (!isOneFoot(state.plan, state.step)) return null
         val lead = if (state.plan.dayType == DayType.SPEED) 0L else 4 * 60_000L / bpm(state)
-        return foot(state, elapsedMs + lead, patternFromMs)
+        return foot(state, elapsedMs + lead, patternFromMs, patternFoot)
     }
 
     /** Moves past the current step: logs a finished set, applies the chosen ramp. */

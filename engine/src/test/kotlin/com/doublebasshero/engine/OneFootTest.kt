@@ -62,16 +62,44 @@ class OneFootTest {
         assertEquals(Foot.RIGHT, SessionRunner.foot(s, 62_500))
     }
 
-    @Test fun `after a pause the turns follow the restarted pattern`() {
-        val speed = at(plan(DayType.SPEED), 1)
+    @Test fun `speed after a pause restarts with the foot whose turn it was`() {
+        val s = at(plan(DayType.SPEED), 1)
         // Paused 1 s into the right foot's burst: the burst starts over with the right foot.
-        assertEquals(Foot.RIGHT, SessionRunner.foot(speed, 10_600, patternFromMs = 10_600))
-        assertEquals(Foot.RIGHT, SessionRunner.foot(speed, 12_900, patternFromMs = 10_600))
-        assertEquals(Foot.LEFT, SessionRunner.foot(speed, 13_100, patternFromMs = 10_600))
-        val endurance = at(plan(DayType.ENDURANCE), 1)
-        assertEquals(Foot.RIGHT, SessionRunner.foot(endurance, 70_000, patternFromMs = 70_000))
-        assertEquals(Foot.LEFT, SessionRunner.foot(endurance, 50_000, patternFromMs = 50_000))
-        assertEquals(Foot.RIGHT, SessionRunner.foot(endurance, 61_500, patternFromMs = 50_000))
+        val burst = SessionRunner.footOnResume(s, 10_600)
+        assertEquals(Foot.RIGHT, burst)
+        assertEquals(Foot.RIGHT, SessionRunner.foot(s, 12_900, 10_600, burst))
+        assertEquals(Foot.LEFT, SessionRunner.foot(s, 13_100, 10_600, burst))
+        // Paused in the rest after the left foot's burst: the right foot, already named, plays next.
+        val rest = SessionRunner.footOnResume(s, 5_000)
+        assertEquals(Foot.RIGHT, rest)
+        assertEquals(Foot.RIGHT, SessionRunner.footToAnnounce(s, 2_500, 5_000, rest), "still counting in")
+        assertEquals(Foot.RIGHT, SessionRunner.foot(s, 5_000, 5_000, rest))
+        assertEquals(Foot.LEFT, SessionRunner.foot(s, 7_500, 5_000, rest))
+        // Paused again 1 s into the next burst (left, at 14.6 s).
+        assertEquals(Foot.LEFT, SessionRunner.footOnResume(s, 15_600, 5_000, rest))
+        // The rest after the last burst names nobody, but resuming there plays one more.
+        assertEquals(Foot.LEFT, SessionRunner.foot(s, 119_000))
+        assertEquals(Foot.RIGHT, SessionRunner.footOnResume(s, 119_000))
+    }
+
+    @Test fun `endurance after a pause switches with the restarted pattern`() {
+        val s = at(plan(DayType.ENDURANCE), 1)
+        assertEquals(Foot.RIGHT, SessionRunner.foot(s, 70_000, patternFromMs = 70_000))
+        assertEquals(Foot.LEFT, SessionRunner.foot(s, 50_000, patternFromMs = 50_000))
+        assertEquals(Foot.RIGHT, SessionRunner.foot(s, 61_500, patternFromMs = 50_000))
+    }
+
+    @Test fun `resuming around half the set never names the wrong foot while counting in`() {
+        val s = at(plan(DayType.ENDURANCE), 1)
+        for (from in listOf(59_000L, 60_050L)) {
+            // The clock restarts one count-in bar (plus the metronome's lead) before the pattern.
+            for (t in from - 2_520..from step 50) {
+                assertEquals(Foot.RIGHT, SessionRunner.footToAnnounce(s, t, patternFromMs = from), "paused at $from, clock at $t")
+            }
+        }
+        // The switch is still a bar away: the foot is named one bar before it, not earlier.
+        assertEquals(Foot.LEFT, SessionRunner.footToAnnounce(s, 56_900, patternFromMs = 57_000))
+        assertEquals(Foot.RIGHT, SessionRunner.footToAnnounce(s, 57_010, patternFromMs = 57_000))
     }
 
     @Test fun `no ramp and no balancing, sets still rated`() {

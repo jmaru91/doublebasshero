@@ -196,10 +196,15 @@ private fun StepHeader(s: LiveSession, step: Step) {
             val stage = s.runner.plan.capStageOf(step.exercise)
             Triple(
                 "Exercise ${step.exerciseIndex}/${step.exerciseCount} · Set ${step.set}/${step.of}", step.exercise.title,
-                if (s.runner.plan.oneFoot) {
-                    if (SessionRunner.isOneFoot(s.runner.plan, step)) "8ths with one foot, the other planted" else "Last set: both feet, alternating as usual"
-                } else if (stage > 0) "At the cap · stage $stage: ${CapStages.describe(Levels.byNumber(s.runner.plan.level), s.runner.plan.dayType, stage)}"
-                else step.exercise.description,
+                listOfNotNull(
+                    if (stage > 0) "At the cap · stage $stage: ${CapStages.describe(Levels.byNumber(s.runner.plan.level), s.runner.plan.dayType, stage)}" else null,
+                    when {
+                        !s.runner.plan.oneFoot -> null
+                        !SessionRunner.isOneFoot(s.runner.plan, step) -> "Last set: both feet, alternating as usual"
+                        s.runner.plan.dayType == DayType.HYBRID -> "Quarters and 8ths with one foot, the other planted"
+                        else -> "8ths with one foot, the other planted"
+                    },
+                ).joinToString("\n").ifEmpty { step.exercise.description },
             )
         }
         is Step.BenchmarkTest -> step.exercise?.let { Triple("Boss fight · Exercise ${step.index}/${step.count} · 4:00", it.title, "Non-stop 16ths at ${step.bpm}: clean form for all four minutes") }
@@ -440,7 +445,7 @@ private fun CloseDialog(vm: AppViewModel, s: LiveSession, dismiss: () -> Unit) {
             when {
                 bench && s.runner.plan.exercises.isNotEmpty() -> "The boss fight only counts if you play every exercise for the full 4 minutes."
                 bench -> "The test only counts if you play the full 4 minutes."
-                done > 0 -> "You played $done of ${s.runner.setsTotal} sets. Save them as a partial session (they count toward the week review), or discard them."
+                done > 0 -> "You played $done of ${s.runner.setsTotal} sets. Save them as a partial session (they count toward ${if (s.runner.plan.oneFoot) "your cycle, not the week review" else "the week review"}), or discard them."
                 else -> "You haven't finished a set yet. Nothing to save."
             },
         )

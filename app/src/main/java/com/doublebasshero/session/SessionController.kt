@@ -53,6 +53,8 @@ data class LiveSession(
     val held: Boolean = false,
     /** Where in the step the metronome's pattern last started: 0, or the moment of the last resume. */
     val patternFromMs: Long = 0,
+    /** Speed, one foot at a time: who plays the first burst after the last resume; null = the set's first foot. */
+    val patternFoot: Foot? = null,
     val outcome: Outcome? = null,
     val tick: Long = 0,
 ) {
@@ -69,7 +71,7 @@ data class LiveSession(
     }.coerceAtLeast(0)
 
     /** The foot that plays now in a one-foot set; null when both play. */
-    val foot: Foot? get() = SessionRunner.foot(runner, maxOf(elapsedMs, patternFromMs), patternFromMs)
+    val foot: Foot? get() = SessionRunner.foot(runner, elapsedMs, patternFromMs, patternFoot)
 
     /** Exact length of a timed step (warm-up: whole passes of the pattern). */
     val stepMillis: Long get() = step?.let { SessionRunner.stepMillis(runner.plan, it) } ?: 0
@@ -175,7 +177,7 @@ class SessionController(
             }
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), countIn)
             stepStart = SystemClock.elapsedRealtime() + delayMs
-            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, sitReady = false, held = false, paused = false, patternFromMs = 0)
+            _state.value = s.copy(elapsedMs = 0, countingIn = countIn > 0, sitReady = false, held = false, paused = false, patternFromMs = 0, patternFoot = null)
         } else {
             metronome.silence()
             stepStart = SystemClock.elapsedRealtime()
@@ -187,7 +189,7 @@ class SessionController(
 
     /** One-foot sets: names the foot when it is time to change (a chime with the voice off). */
     private fun cueFoot(s: LiveSession, elapsed: Long) {
-        val foot = SessionRunner.footToAnnounce(s.runner, elapsed, s.patternFromMs) ?: return
+        val foot = SessionRunner.footToAnnounce(s.runner, elapsed, s.patternFromMs, s.patternFoot) ?: return
         if (foot == announcedFoot) return
         announcedFoot = foot
         if (voice) speakerSay("${foot.title}.")
@@ -299,7 +301,10 @@ class SessionController(
         if (s.paused) {
             val delayMs = metronome.play(SessionRunner.bpm(s.runner), SessionRunner.pattern(s.runner), 4)
             stepStart = SystemClock.elapsedRealtime() + delayMs - s.elapsedMs
-            _state.value = s.copy(paused = false, countingIn = true, patternFromMs = s.elapsedMs)
+            _state.value = s.copy(
+                paused = false, countingIn = true, patternFromMs = s.elapsedMs,
+                patternFoot = SessionRunner.footOnResume(s.runner, s.elapsedMs, s.patternFromMs, s.patternFoot),
+            )
         } else {
             metronome.silence()
             _state.value = s.copy(paused = true)

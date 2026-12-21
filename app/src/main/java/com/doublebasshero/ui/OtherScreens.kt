@@ -299,7 +299,7 @@ fun LevelsScreen(vm: AppViewModel) {
                     level.exercises.forEach { ex ->
                         val ok = ex in atCap
                         val cap = StepBacks.cap(level, ex, stepBacks)
-                        val last = history.filter { it.dayType == DayType.ENDURANCE && it.level == level.number }
+                        val last = history.filter { it.dayType == DayType.ENDURANCE && it.level == level.number && !it.oneFoot }
                             .filter { s -> s.of(ex)?.let { StartBpms.counts(level, ex, stepBacks, s.date, it) } == true }
                             .maxByOrNull { it.date }?.of(ex)?.topBpm
                         Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))

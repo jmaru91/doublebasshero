@@ -320,13 +320,21 @@ When one exercise doesn't hold at the level's speed (e.g. Floor Heel-Down at 100
 ### 3.12 Training cycle (managed by the app)
 
 - **3 hard weeks, then 1 deload week**, repeating. The app tracks where the user is in the cycle and shows it ("Week 2 of 3").
-- **Deload week:** same days, **floor exercises only** (no pedals: the no-pedals exercises and sets of §3.13b), half the sets per exercise (rounded up), every set at the start BPM (no ramp), **no form rating** (the rest screen asks nothing, and deload sessions are left out of the last two weeks' form used by weakness balancing, §4.2), no week review afterwards (start BPMs carry over), no benchmark. The user can switch it to a full rest week.
+- **Deload week:** same days, **floor exercises only** (no pedals: the no-pedals exercises and sets of §3.13b), half the sets per exercise (rounded up), every set at the start BPM (no ramp), **no form rating** (the rest screen asks nothing, and deload sessions are left out of the last two weeks' form used by weakness balancing, §4.2), no week review afterwards (start BPMs carry over), no benchmark.
 
   | Levels | Deload session |
   |---|---|
   | 1–5 | Floor Hip · Floor Heel-Up · Floor Heel-Down, 2 sets each (level 4) |
   | 6–7 | Floor Heel-Down 2 · Floor Elevated Taps 3 (level 6) |
   | 8–10 | Floor Heel-Down 2 · Floor Elevated Taps 2 (level 8) |
+- **Full rest (Settings, off by default):** every day of the deload week is Rest: no sessions, no skips, no make-up offers, no "can't train". It holds for every deload until switched off.
+  - Switched mid-week: sessions already done stay. On: the days left become Rest. Off: the light sessions come back, and the days already gone count as skipped.
+  - A week rested this way stays a rest week in the calendar, whatever the switch says later.
+- **Moving the deload (Settings):** the next deload week can be moved a week at a time, always Monday to Sunday: as early as the current week (the user needs rest), at most 2 weeks later than usual (no more than 5 hard weeks in a row), e.g. to fit commitments.
+  - It holds for that cycle only: after the moved deload, week 1 of a regular cycle. The cycle is shown with its real length ("Week 2 of 2 · deload next week").
+  - Moved to the current week: sessions already done stay as they were played, but the week is a deload (no week review, no unlocks).
+  - A short hard week (§3.13) restarts the cycle as usual; the moved deload stays on its week.
+  - Reset puts it back on its usual week, as long as that week isn't over. A new placement test clears the move.
 - The PDF's reason: fatigue builds up in the muscles and in the central nervous system; proper recovery lets you push harder every cycle.
 
 ### 3.13 Skipped days and busy weeks
@@ -475,7 +483,7 @@ PlannedDay       { date, dayType, convertedFrom?, status (PLANNED|DONE|PARTIAL|S
 Session          { id, date, dayType, level, startedAt, endedAt, completed }
 SetLog           { sessionId, exerciseId, setIndex, bpm, durationSec, restAfterSec }
 SetRating        { sessionId, exerciseId, setIndex, rating (CLEAN|SHAKY|BROKEN) }
-CycleState       { cycleStart, weekIndex (1–4), isDeload }
+CycleState       { cycleStart, movedDeload (Monday, or none), deloadRest, restWeeks (Mondays of the deload weeks fully rested), weekIndex, isDeload }
 WeekOverride     { weekStart, unavailableDays[] }
 RampChoice       { sessionId, exerciseId, afterSet, delta (0|2|4) }
 BpmChange        { weekStart, exerciseId, dayType, fromBpm, recommendedBpm, toBpm, reason }
@@ -633,7 +641,7 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 | **Week review ready** | First day of the week, morning (merged with the reminder) | "3 start BPMs to change." Opens the review | On |
 | **Benchmark unlocked** | When the week review unlocks it | "Benchmark unlocked: Friday, 120 BPM." | On |
 | **Benchmark day** | Morning of the benchmark day | "Benchmark today. Warm up and stay fresh." | On |
-| **Deload / new cycle** | First day of week 4, and of the next week 1 | "Deload week: floor exercises only, half the sets, no ramp." / "New cycle: week 1 of 3." | On |
+| **Deload / new cycle** | First day of the deload week, and of the next week 1 | "Deload week: floor exercises only, half the sets, no ramp." (full rest: "Deload week: full rest, no sessions.") / "New cycle: week 1 of 3." | On |
 | **Rest day** | Rest days | "Rest day: no leg work." | Off |
 
 **During a session** (foreground service, required by Android to keep the metronome running):
@@ -669,7 +677,7 @@ The whole session must work with the screen off and the phone on the floor or a 
 - Rest days (re-runs the week recommendation).
 - Notifications: reminder time per weekday, missed-session time, one toggle per type (§6.8).
 - Session: voice prompts.
-- Training: prioritize weak spots, no-pedals mode (with optional return date, and one foot at a time).
+- Training: prioritize weak spots, full rest in deload weeks, next deload week (earlier / later / reset, §3.12), no-pedals mode (with optional return date, and one foot at a time).
 - Weakness balancing on/off.
 - Data export/import (backup).
 

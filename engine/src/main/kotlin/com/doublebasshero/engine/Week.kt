@@ -124,6 +124,14 @@ object WeekPlanner {
         )
     }
 
+    /** A deload week of full rest (§3.12): only the sessions already done, no skips and no make-ups. */
+    fun restWeek(done: Map<Int, DayType>): WeekPlan = WeekPlan(
+        days = (0..6).map { i -> done[i]?.let { PlannedDay(it, DayState.DONE) } ?: PlannedDay(DayType.REST, DayState.REST) },
+        makeupCandidates = emptyList(),
+        makeupPending = false,
+        sessionCount = done.size,
+    )
+
     /** The week with the [needed] sessions on [slots] (dropped by priority if they don't fit); other free days rest. */
     private fun fill(fixed: List<DayType?>, slots: List<Int>, needed: List<DayType>): List<DayType> {
         val left = needed.toMutableList()

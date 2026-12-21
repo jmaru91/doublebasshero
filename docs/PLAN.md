@@ -42,6 +42,8 @@ Cap stages (§3.9b): at the cap an exercise gets harder instead of faster; store
 
 One foot at a time (§3.13c): an option of no-pedals mode (database migration 7 → 8). Engine rules unit-tested; the migration, Today, the player and what the voice says (Speed and Endurance, with pauses) verified on the emulator.
 
+Deload as full rest, and moved to another week (§3.12; database migration 8 → 9). Engine rules unit-tested; the migration over v8 data, Settings (toggle, move, limits, reset), Today, Edit this week, Calendar and the rollover after a moved rest week (with an edited database) verified on the emulator.
+
 Not verified yet: audio and voice by ear, headset buttons, reminders firing at their real time, the week rollover on an actual Monday.
 
 ### Debug helper

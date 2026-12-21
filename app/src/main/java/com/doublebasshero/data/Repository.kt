@@ -67,7 +67,13 @@ fun ProfileEntity.toProfile() = Profile(
     noPedalsUntil = noPedalsUntil.takeIf { it >= 0 }?.let { day(it) },
     stepBacks = StepBacks.decode(stepBacks),
     oneFoot = oneFoot,
+    movedDeload = movedDeload.takeIf { it >= 0 }?.let { day(it) },
+    deloadRest = deloadRest,
+    restWeeks = csvDays(restWeeks),
 )
+
+/** Stores [cycle] as the current one. */
+fun ProfileEntity.withCycle(cycle: Cycle) = copy(cycleStart = cycle.start.epoch(), movedDeload = cycle.movedDeload?.epoch() ?: -1)
 
 fun ProfileEntity.notificationPrefs() = NotificationPrefs(
     reminderTimes = reminderMinutes.split(',').map { LocalTime.of(it.trim().toInt() / 60, it.trim().toInt() % 60) },
@@ -188,7 +194,7 @@ class Repository(private val dao: TrainingDao) {
         updateProfile {
             it.copy(
                 onboarded = true, trueBpm = trueBpm, restDay1 = a, restDay2 = b,
-                programStart = today.epoch(), cycleStart = today.weekStart().epoch(),
+                programStart = today.epoch(), cycleStart = today.weekStart().epoch(), movedDeload = -1,
                 lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), pendingReviewWeek = -1,
                 benchmarkUnlocked = false, reminderMinutes = reminderMinutes.joinToString(","), startRule = 3,
             )
@@ -201,7 +207,7 @@ class Repository(private val dao: TrainingDao) {
         dao.clearStartBpms()
         updateProfile {
             it.copy(
-                trueBpm = trueBpm, cycleStart = today.weekStart().epoch(), benchmarkUnlocked = false,
+                trueBpm = trueBpm, cycleStart = today.weekStart().epoch(), movedDeload = -1, benchmarkUnlocked = false,
                 pendingReviewWeek = -1, lastProcessedWeek = today.weekStart().minusWeeks(1).epoch(), startRule = 3,
                 stepBacks = "",
             )
@@ -300,7 +306,7 @@ class Repository(private val dao: TrainingDao) {
 
     /**
      * Processes every week that ended since the last call: restarts the cycle
-     * after a short hard week, queues the review of the latest real hard week,
+     * after a short hard week, records the deload weeks of full rest, queues the review of the latest real hard week,
      * and unlocks the benchmark when that week earned it.
      */
     suspend fun rollover(today: LocalDate = LocalDate.now()) {
@@ -324,7 +330,8 @@ class Repository(private val dao: TrainingDao) {
         var week = day(p.lastProcessedWeek).plusWeeks(1)
         if (week >= current) return
         val sessions = dao.sessionsNow().map { it.toResult() }
-        var cycleStart = day(p.cycleStart)
+        var cycle = p.toProfile().cycle
+        var restWeeks = csvDays(p.restWeeks)
         var pending = p.pendingReviewWeek
         var unlocked = p.benchmarkUnlocked
         var stepBacks = StepBacks.decode(p.stepBacks)
@@ -332,19 +339,21 @@ class Repository(private val dao: TrainingDao) {
         while (week < current) {
             val inWeek = sessions.filter { it.date >= week && it.date < week.plusWeeks(1) && it.date >= day(p.programStart) }
             val count = inWeek.count { it.dayType.isTraining }
-            pending = if (Cycle.reviewApplies(cycleStart, week, count)) week.epoch() else -1
-            if (!Cycle.isDeload(cycleStart, week)) {
+            pending = if (cycle.reviewApplies(week, count)) week.epoch() else -1
+            if (cycle.isDeload(week)) {
+                if (p.deloadRest) restWeeks = restWeeks + week
+            } else {
                 if (CapRules.benchmarkUnlocked(level, inWeek, stepBacks)) unlocked = true
                 stepBacks = stepBacks.mapValues { (ex, sb) ->
                     if (CapRules.comebackUnlocked(level, ex, stepBacks, inWeek)) sb.copy(comebackUnlocked = true) else sb
                 }
             }
-            cycleStart = Cycle.rollover(cycleStart, week, count)
+            cycle = cycle.rollover(week, count)
             week = week.plusWeeks(1)
         }
         dao.saveProfile(
-            p.copy(
-                cycleStart = cycleStart.epoch(), pendingReviewWeek = pending, benchmarkUnlocked = unlocked,
+            p.withCycle(cycle).copy(
+                pendingReviewWeek = pending, benchmarkUnlocked = unlocked, restWeeks = restWeeks.csv(),
                 lastProcessedWeek = current.minusWeeks(1).epoch(), stepBacks = StepBacks.encode(stepBacks),
             ),
         )
@@ -367,8 +376,8 @@ class Repository(private val dao: TrainingDao) {
         val info = data.calendar.day(date)
         val plan = data.session(date)
         val isFirstDay = date.dayIndex() == 0
-        val deloadStarts = isFirstDay && info.deload
-        val cycleStarts = isFirstDay && info.cycleWeek == 1 && date > data.calendar.profile.programStart
+        val deloadStarts = isFirstDay && data.calendar.isDeload(date)
+        val cycleStarts = isFirstDay && !deloadStarts && info.cycleWeek == 1 && date > data.calendar.profile.programStart
         return NotificationDay(
             date = date,
             type = if (info.inProgram) info.type else DayType.REST,
@@ -381,6 +390,8 @@ class Repository(private val dao: TrainingDao) {
             benchmarkJustUnlockedFor = if (date == data.today && data.review != null) data.calendar.benchmarkDay else null,
             deloadStarts = deloadStarts,
             cycleStarts = cycleStarts,
+            deloadRest = info.restWeek,
+            hardWeeks = data.calendar.profile.cycle.hardWeeks(date),
         )
     }
 }

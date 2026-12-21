@@ -29,7 +29,15 @@ data class Profile(
     val oneFoot: Boolean = false,
     /** Exercises moved back on their own (§3.11c). */
     val stepBacks: Map<Exercise, StepBack> = emptyMap(),
+    /** The current cycle's deload week (its Monday), if the user moved it (§3.12). */
+    val movedDeload: LocalDate? = null,
+    /** Deload weeks are full rest instead of light sessions. */
+    val deloadRest: Boolean = false,
+    /** Past deload weeks (their Mondays) that were full rest. */
+    val restWeeks: Set<LocalDate> = emptySet(),
 ) {
+    val cycle: Cycle get() = Cycle(cycleStart, movedDeload)
+
     val level: Level get() = Levels.forTrueBpm(trueBpm)
 
     fun noPedalsOn(date: LocalDate): Boolean = noPedals && (noPedalsUntil == null || date < noPedalsUntil)
@@ -52,6 +60,8 @@ data class DayInfo(
     val session: SavedSession?,
     /** No-pedals mode is on for this day. */
     val noPedals: Boolean = false,
+    /** A deload week of full rest (§3.12). */
+    val restWeek: Boolean = false,
 ) {
     val canStart: Boolean get() = type.isTraining && (state == DayState.PLANNED || state == DayState.MAKEUP)
 }
@@ -78,6 +88,7 @@ class TrainingCalendar(
     private fun planFor(weekStart: LocalDate): WeekPlan {
         val ov = overrides?.takeIf { it.weekStart == weekStart }
         val done = (0..6).mapNotNull { i -> byDate[weekStart.plusDays(i.toLong())]?.let { i to it.slot } }.toMap()
+        if (isRestWeek(weekStart)) return WeekPlanner.restWeek(done)
         val todayIndex = if (weekStart == thisWeek) today.dayIndex() else if (weekStart < thisWeek) 7 else 0
         val first = if (profile.programStart.weekStart() == weekStart) profile.programStart.dayIndex() else if (profile.programStart > weekStart) 7 else 0
         return WeekPlanner.replan(
@@ -104,7 +115,7 @@ class TrainingCalendar(
     fun rawDay(date: LocalDate): DayInfo {
         val inProgram = date >= profile.programStart
         val planned = weekPlan(date.weekStart()).days[date.dayIndex()]
-        val deload = Cycle.isDeload(profile.cycleStart, date)
+        val restWeek = isRestWeek(date)
         val saved = byDate[date]
         var type = saved?.result?.dayType ?: planned.type
         var converted = false
@@ -118,11 +129,13 @@ class TrainingCalendar(
             type = if (inProgram) type else DayType.REST,
             state = if (inProgram) planned.state else DayState.REST,
             inProgram = inProgram,
-            deload = deload,
-            cycleWeek = Cycle.weekIndex(profile.cycleStart, date),
+            // A done day keeps what was played, even if its week became (or stopped being) the deload later.
+            deload = saved?.result?.deload ?: (restWeek || isDeload(date)),
+            cycleWeek = profile.cycle.weekIndex(date),
             converted = converted,
             session = saved,
             noPedals = profile.noPedalsOn(date),
+            restWeek = restWeek,
         )
     }
 
@@ -160,7 +173,13 @@ class TrainingCalendar(
 
     fun week(weekStart: LocalDate): List<DayInfo> = (0..6).map { day(weekStart.plusDays(it.toLong())) }
 
-    fun isDeload(date: LocalDate): Boolean = Cycle.isDeload(profile.cycleStart, date)
+    fun isDeload(date: LocalDate): Boolean = profile.cycle.isDeload(date)
+
+    /** A deload week of full rest: past ones as recorded, the others by the current setting. */
+    fun isRestWeek(date: LocalDate): Boolean {
+        val week = date.weekStart()
+        return if (week < thisWeek) week in profile.restWeeks else profile.deloadRest && isDeload(week)
+    }
 
     fun sessionsIn(weekStart: LocalDate): List<SessionResult> =
         history.filter { it.date >= weekStart && it.date < weekStart.plusWeeks(1) }

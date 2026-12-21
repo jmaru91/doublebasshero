@@ -73,16 +73,17 @@ class ProgressionTest {
 
     @Test fun `cycle with short-week restart`() {
         val start = LocalDate.of(2026, 10, 5)
-        assertEquals(1, Cycle.weekIndex(start, start))
-        assertEquals(3, Cycle.weekIndex(start, LocalDate.of(2026, 10, 21)))
-        assertTrue(Cycle.isDeload(start, LocalDate.of(2026, 10, 28)))
-        assertEquals(1, Cycle.weekIndex(start, LocalDate.of(2026, 11, 2)))
-        assertEquals(LocalDate.of(2026, 10, 19), Cycle.rollover(start, LocalDate.of(2026, 10, 12), sessionsDone = 2))
-        assertEquals(start, Cycle.rollover(start, LocalDate.of(2026, 10, 12), sessionsDone = 3))
-        assertEquals(start, Cycle.rollover(start, LocalDate.of(2026, 10, 26), sessionsDone = 0), "deload weeks don't restart")
-        assertFalse(Cycle.reviewApplies(start, LocalDate.of(2026, 10, 26), 5))
-        assertFalse(Cycle.reviewApplies(start, LocalDate.of(2026, 10, 12), 2))
-        assertTrue(Cycle.reviewApplies(start, LocalDate.of(2026, 10, 12), 3))
+        val cycle = Cycle(start)
+        assertEquals(1, cycle.weekIndex(start))
+        assertEquals(3, cycle.weekIndex(LocalDate.of(2026, 10, 21)))
+        assertTrue(cycle.isDeload(LocalDate.of(2026, 10, 28)))
+        assertEquals(1, cycle.weekIndex(LocalDate.of(2026, 11, 2)))
+        assertEquals(Cycle(LocalDate.of(2026, 10, 19)), cycle.rollover(LocalDate.of(2026, 10, 12), sessionsDone = 2))
+        assertEquals(cycle, cycle.rollover(LocalDate.of(2026, 10, 12), sessionsDone = 3))
+        assertEquals(cycle, cycle.rollover(LocalDate.of(2026, 10, 26), sessionsDone = 0), "deload weeks don't restart")
+        assertFalse(cycle.reviewApplies(LocalDate.of(2026, 10, 26), 5))
+        assertFalse(cycle.reviewApplies(LocalDate.of(2026, 10, 12), 2))
+        assertTrue(cycle.reviewApplies(LocalDate.of(2026, 10, 12), 3))
     }
 
     @Test fun `resume policy`() {

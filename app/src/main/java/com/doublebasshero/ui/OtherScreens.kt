@@ -41,7 +41,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.doublebasshero.data.notificationPrefs
+import com.doublebasshero.data.toProfile
+import com.doublebasshero.data.withCycle
 import com.doublebasshero.engine.CapRules
+import com.doublebasshero.engine.Cycle
 import com.doublebasshero.engine.DayState
 import com.doublebasshero.engine.DayType
 import com.doublebasshero.engine.Exercise
@@ -53,6 +56,7 @@ import com.doublebasshero.engine.SessionBuilder
 import com.doublebasshero.engine.StartBpms
 import com.doublebasshero.engine.StepBacks
 import com.doublebasshero.engine.WeekPlanner
+import com.doublebasshero.engine.weekStart
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -141,7 +145,8 @@ fun CalendarScreen(vm: AppViewModel) {
             when {
                 info.type == DayType.BENCHMARK -> Body("Benchmark at ${d.level.benchmarkBpm}: the next fresh day after it unlocked.", color = C.hybrid, size = 13.sp)
                 info.converted -> Body("Every exercise hit the cap on ${info.slot.title} days, so this is an Endurance day.", color = C.endurance, size = 13.sp)
-                info.deload && info.inProgram -> Body("Deload week (week 4 of the cycle): floor exercises only, half the sets, no ramp.", color = C.warm, size = 13.sp)
+                info.restWeek && info.inProgram && info.type == DayType.REST -> Body("Deload week: full rest, no sessions.", color = C.warm, size = 13.sp)
+                info.deload && info.inProgram -> Body("Deload week: floor exercises only, half the sets, no ramp.", color = C.warm, size = 13.sp)
             }
             if (info.session == null && info.canStart && info.type in DayType.PROGRESSING) {
                 d.session(sel)?.let { p ->
@@ -423,7 +428,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 NotificationType.WEEK_REVIEW to ("Week review ready" to "First day of the week"),
                 NotificationType.BENCHMARK_UNLOCKED to ("Benchmark unlocked" to "When every exercise hits the cap"),
                 NotificationType.BENCHMARK_DAY to ("Benchmark day" to "Morning of the benchmark"),
-                NotificationType.CYCLE to ("Deload / new cycle" to "Start of week 4 and of week 1"),
+                NotificationType.CYCLE to ("Deload / new cycle" to "Start of the deload week and of a new cycle"),
                 NotificationType.REST_DAY to ("Rest day" to "Rest days"),
             )
             rows.forEach { (t, labels) -> ToggleRow(labels.first, labels.second, t in prefs.enabled) { toggle(t, it) } }
@@ -435,6 +440,8 @@ fun SettingsScreen(vm: AppViewModel) {
         Label("Training")
         Card(padding = 12.dp) {
             ToggleRow("Prioritize weak spots", "More sets for your worst exercise, taken from your best", p.prioritizeWeak) { on -> vm.updateSettings { it.copy(prioritizeWeak = on) } }
+            ToggleRow("Full rest in deload weeks", "No sessions at all, instead of the light floor ones", p.deloadRest) { on -> vm.updateSettings { it.copy(deloadRest = on) } }
+            DeloadWeekRow(vm, p.toProfile().cycle)
             ToggleRow(
                 "No-pedals mode",
                 "Floor exercises only, for when you're away from your pedals (e.g. on holiday). Same session length.",
@@ -469,5 +476,33 @@ fun SettingsScreen(vm: AppViewModel) {
             }
         }
         Body("Your usual days off: ${WD_FULL[p.restDay1]} and ${WD_FULL[p.restDay2]}. To change a single week, use \"Edit this week\" on Today.", color = C.muted, size = 13.sp)
+    }
+}
+
+/** Moves the current cycle's deload a week at a time (§3.12). */
+@Composable
+private fun DeloadWeekRow(vm: AppViewModel, cycle: Cycle) {
+    val today = LocalDate.now()
+    val week = cycle.deloadFor(today)
+    val usual = cycle.usualDeloadFor(today)
+    val range = cycle.moveRange(today)
+    fun move(to: (Cycle) -> LocalDate) = vm.updateSettings { it.withCycle(it.toProfile().cycle.let { c -> c.moveDeload(today, to(c)) }) }
+    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(if (week == today.weekStart()) "Deload week: now" else "Next deload week", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                when {
+                    week != usual -> "Moved: usually the week of ${usual.short()}. Then a new cycle starts."
+                    else -> "Move it earlier if you need rest, or later (2 weeks at most)"
+                },
+                color = C.muted, fontSize = 12.sp,
+            )
+        }
+        SquareButton("−", "One week earlier") { move { it.deloadFor(today).minusWeeks(1) } }
+        Text(week.short().uppercase(), style = hud(19.sp), modifier = Modifier.width(72.dp), textAlign = TextAlign.Center)
+        SquareButton("+", "One week later") { move { it.deloadFor(today).plusWeeks(1) } }
+    }
+    if (week != usual && usual in range) {
+        Text("RESET DELOAD WEEK", style = hud(14.sp, FontWeight.Bold, C.speed), modifier = Modifier.clickable(role = Role.Button) { move { it.usualDeloadFor(today) } }.padding(vertical = 6.dp))
     }
 }

@@ -275,7 +275,8 @@ private val guideSections = listOf(
     },
     Section("Cycle and deload", C.rest) {
         Body("Training runs in cycles of 3 hard weeks and 1 deload week. Fatigue builds up in the muscles and the nervous system; recovering lets you push harder next cycle.")
-        Body("Deload week: same days, floor exercises only (the no-pedals ones), half the sets (rounded up), every set at the start BPM, no ramp, no form rating, no week review, no boss fight. Deload sessions don't count toward your form of the last 2 weeks. You can turn it into a full rest week.")
+        Body("Deload week: same days, floor exercises only (the no-pedals ones), half the sets (rounded up), every set at the start BPM, no ramp, no form rating, no week review, no boss fight. Deload sessions don't count toward your form of the last 2 weeks. In Settings you can turn deload weeks into full rest: no sessions at all.")
+        Body("Need rest sooner, or busy that week? In Settings you can move the next deload: as early as this week, at most 2 weeks later than usual. After it a new cycle starts, with 3 hard weeks again.")
         Example("Level 4 deload: Floor Hip, Floor Heel-Up, Floor Heel-Down, 2 sets each, all at the start BPM. Next week is \"Week 1 of 3\" again.")
     },
     Section("Skipped days", C.muted) {

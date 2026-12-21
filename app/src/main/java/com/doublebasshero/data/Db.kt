@@ -59,6 +59,12 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "") val stepBacks: String = "",
     /** In no-pedals mode, one foot at a time (§3.13c). */
     @ColumnInfo(defaultValue = "0") val oneFoot: Boolean = false,
+    /** Deload weeks are full rest instead of light sessions (§3.12). */
+    @ColumnInfo(defaultValue = "0") val deloadRest: Boolean = false,
+    /** Monday (epoch day) the current cycle's deload was moved to, or -1. */
+    @ColumnInfo(defaultValue = "-1") val movedDeload: Long = -1,
+    /** Mondays (epoch days) of the past deload weeks that were full rest, comma separated. */
+    @ColumnInfo(defaultValue = "") val restWeeks: String = "",
 )
 
 @Entity(tableName = "start_bpm", primaryKeys = ["exercise", "dayType"])
@@ -183,7 +189,7 @@ interface TrainingDao {
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -242,9 +248,18 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v9: deload weeks as full rest, and moved to another week. */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN deloadRest INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE profile ADD COLUMN movedDeload INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE profile ADD COLUMN restWeeks TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
     }
 }

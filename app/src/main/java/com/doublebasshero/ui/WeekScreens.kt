@@ -127,7 +127,8 @@ fun EditWeekScreen(vm: AppViewModel) {
             Label("Plan")
             WeekStrip(d, null) { }
             Body(
-                "${w.sessionCount} sessions · ${7 - w.sessionCount} rest days" +
+                if (d.calendar.isRestWeek(d.today)) "Deload week: full rest, no sessions. You can change it in Settings."
+                else "${w.sessionCount} sessions · ${7 - w.sessionCount} rest days" +
                     (if (w.sessionCount < 3) " · counts as a deload week" else "") +
                     (if (w.makeupPending) " · make-up suggested on " + w.makeupCandidates.joinToString(" and ") { WD_FULL[it] } else ""),
                 size = 13.sp,
@@ -139,7 +140,7 @@ fun EditWeekScreen(vm: AppViewModel) {
                 val info = d.calendar.day(date)
                 val look = tileLook(info, w.makeupPending)
                 val unavailable = info.state == DayState.UNAVAILABLE
-                val editable = date >= d.today && info.session == null && info.state != DayState.SKIPPED && info.inProgram
+                val editable = date >= d.today && info.session == null && info.state != DayState.SKIPPED && info.inProgram && !info.restWeek
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tile(look.text, look.bg, look.fg, 34.dp, 38.dp, border = look.border, dashed = look.dashed, size = 18.sp)
                     HGap(12.dp)

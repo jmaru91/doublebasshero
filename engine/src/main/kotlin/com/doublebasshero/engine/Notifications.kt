@@ -34,6 +34,10 @@ data class NotificationDay(
     val benchmarkJustUnlockedFor: LocalDate?,
     val deloadStarts: Boolean,
     val cycleStarts: Boolean,
+    /** Deload weeks are full rest. */
+    val deloadRest: Boolean = false,
+    /** Hard weeks in the cycle that starts. */
+    val hardWeeks: Int = 3,
 )
 
 enum class NotificationAction { START, NOT_TODAY, OPEN_REVIEW, OPEN }
@@ -72,11 +76,11 @@ object NotificationPlanner {
         }
         if (day.deloadStarts && NotificationType.CYCLE in on) {
             types += NotificationType.CYCLE
-            texts += "Deload week: floor exercises only, half the sets, no ramp."
+            texts += if (day.deloadRest) "Deload week: full rest, no sessions." else "Deload week: floor exercises only, half the sets, no ramp."
         }
         if (day.cycleStarts && NotificationType.CYCLE in on) {
             types += NotificationType.CYCLE
-            texts += "New cycle: week 1 of 3."
+            texts += "New cycle: week 1 of ${day.hardWeeks}."
         }
         when {
             day.sessionDone -> Unit

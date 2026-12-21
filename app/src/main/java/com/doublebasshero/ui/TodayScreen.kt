@@ -177,21 +177,24 @@ fun IconBox(icon: androidx.compose.ui.graphics.vector.ImageVector, description: 
 private fun CycleRow(d: AppData) {
     val info = d.calendar.day(d.today)
     val pos = info.cycleWeek
+    val hard = d.calendar.profile.cycle.hardWeeks(d.today)
+    val deload = d.calendar.isDeload(d.today)
     val sessions = d.calendar.currentWeek.sessionCount
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (1..4).forEach { i ->
+            (1..hard + 1).forEach { i ->
                 Box(Modifier.size(22.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(
-                    when { i < pos -> C.speed; i == pos -> if (i == 4) C.warm else C.speedSoft; else -> C.line },
+                    when { i < pos -> C.speed; i == pos -> if (i > hard) C.warm else C.speedSoft; else -> C.line },
                 ))
             }
         }
         HGap(10.dp)
         Body(
             when {
-                pos == 4 -> "Deload week · floor only, half the sets, no ramp"
+                info.restWeek -> "Deload week · full rest"
+                deload -> "Deload week · floor only, half the sets, no ramp"
                 sessions < 3 -> "Only $sessions sessions this week: it will count as a deload"
-                else -> "Cycle · week $pos of 3" + if (pos == 3) " · deload next week" else ""
+                else -> "Cycle · week $pos of $hard" + if (pos == hard) " · deload next week" else ""
             },
             size = 13.sp,
         )
@@ -325,6 +328,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
         val oneFoot = if (d.calendar.profile.oneFootOn(sel) && info.session == null) " One foot at a time: one foot plays, then the other; the last set of each exercise with both." else ""
         val note = when {
             info.type == DayType.BENCHMARK -> "Unlocked: every exercise reached the cap on Endurance days. Today is fresh, after a rest day." to C.hybrid
+            info.restWeek && info.type == DayType.REST -> "Deload week: full rest, no sessions. You can change it in Settings." to C.warm
             info.converted -> "Every exercise hit the cap (${d.level.cap}) on ${info.slot.title} days, so this is an Endurance day until you pass the benchmark." to C.endurance
             info.deload && info.type.isTraining -> "Deload week: floor exercises only, half the sets, every set at the start BPM." + oneFoot to C.warm
             info.state == DayState.MAKEUP -> "Make-up session on one of your usual days off." to C.endurance

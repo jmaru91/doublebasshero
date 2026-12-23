@@ -61,8 +61,8 @@ object WeekPlanner {
      * - If the week still can't hold every session, sessions are dropped by
      *   priority (see [dropOne]).
      *
-     * [done] maps a day to the week slot its session used (the planned type
-     * before any Speed/Hybrid → Endurance conversion). Days before
+     * [done] maps a day to the week slot its session used (the planned type,
+     * not the benchmark that may have taken it). Days before
      * [firstDayIndex] are before the program started: plain rest.
      */
     fun replan(

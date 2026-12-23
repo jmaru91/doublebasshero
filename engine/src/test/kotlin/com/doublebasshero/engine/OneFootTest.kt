@@ -136,8 +136,8 @@ class OneFootTest {
     }
 
     @Test fun `one-foot results don't reach the cap rules`() {
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(result(DayType.SPEED, 119, false))))
-        assertFalse(CapRules.converts(l4, DayType.SPEED, listOf(result(DayType.SPEED, 119, true))))
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(result(DayType.SPEED, 119, false))))
+        assertEquals(emptySet(), CapRules.atCap(l4, DayType.SPEED, listOf(result(DayType.SPEED, 119, true))))
         assertFalse(CapRules.benchmarkUnlocked(l4, listOf(result(DayType.ENDURANCE, 119, true))))
     }
 

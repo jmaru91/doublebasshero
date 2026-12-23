@@ -196,15 +196,6 @@ object CapRules {
             .filter { s -> s.of(ex)?.let { it.sets.isNotEmpty() && StartBpms.counts(level, ex, stepBacks, s.date, it) } == true }
             .maxByOrNull { it.date }?.of(ex)?.topBpm
 
-    /**
-     * A Speed or Hybrid day turns into an Endurance day once every exercise of the
-     * level reached the cap on that day type.
-     */
-    fun converts(level: Level, type: DayType, history: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()): Boolean {
-        if (type != DayType.SPEED && type != DayType.HYBRID) return false
-        return atCap(level, type, history, stepBacks).size == level.exercises.size
-    }
-
     /** The level's exercises at their cap on [type], each judged on its latest session. */
     fun atCap(level: Level, type: DayType, history: List<SessionResult>, stepBacks: Map<Exercise, StepBack> = emptyMap()): Set<Exercise> =
         level.exercises.filter { (latestTop(level, type, it, history, stepBacks) ?: 0) >= StepBacks.cap(level, it, stepBacks) }.toSet()

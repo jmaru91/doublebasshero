@@ -53,13 +53,13 @@ class ProgressionTest {
         assertEquals(119, applied[StartKey(Exercise.FLOOR_HIP, DayType.SPEED)])
     }
 
-    @Test fun `speed converts only when every exercise hit the cap`() {
+    @Test fun `at the cap is judged per exercise on its latest session`() {
         val almost = session(0, DayType.SPEED) { ex -> if (ex == Exercise.FLOOR_HEEL_DOWN) clean(113, 115, 117) else clean(115, 117, 119) }
-        assertFalse(CapRules.converts(l4, DayType.SPEED, listOf(almost)))
+        assertEquals(l4.exercises.toSet() - Exercise.FLOOR_HEEL_DOWN, CapRules.atCap(l4, DayType.SPEED, listOf(almost)))
         val all = session(7, DayType.SPEED) { clean(115, 117, 119) }
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(almost, all)))
-        assertFalse(CapRules.converts(l4, DayType.ENDURANCE, listOf(all)))
-        assertFalse(CapRules.converts(Levels.byNumber(5), DayType.SPEED, listOf(all)), "a new level starts over")
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(almost, all)))
+        assertEquals(emptySet(), CapRules.atCap(l4, DayType.ENDURANCE, listOf(all)))
+        assertEquals(emptySet(), CapRules.atCap(Levels.byNumber(5), DayType.SPEED, listOf(all)), "a new level starts over")
     }
 
     @Test fun `benchmark unlocks only with every exercise clean at the cap on Endurance`() {

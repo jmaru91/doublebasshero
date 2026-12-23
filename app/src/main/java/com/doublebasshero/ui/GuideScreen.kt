@@ -229,9 +229,9 @@ private val guideSections = listOf(
             "Floor Hip clean in all 3 Endurance sessions, double step in 2 of them → Endurance start 112 → 116.",
         )
     },
-    Section("The cap and day conversion", C.endurance) {
-        Body("Every day type climbs toward the cap. When every exercise reaches the cap on Speed days, Speed days become Endurance days: bursting at the cap has nothing more to give. The same goes for Hybrid. After a level-up the cap rises and they come back.")
-        Example("Level 5, cap 139: you burst at 139 on every exercise on Speed days, but can't hold 139 non-stop yet. Speed days turn into Endurance days until you pass the boss fight.")
+    Section("The cap", C.endurance) {
+        Body("Every day type climbs toward the level's cap and stops there. Days never change type: Speed days stay Speed and Hybrid days stay Hybrid, even with every exercise at the cap. They get harder by stages instead (below). After a level-up the cap rises.")
+        Example("Level 5, cap 139: you burst at 139 on every exercise on Speed days, but can't hold 139 non-stop yet. Speed days stay Speed, with longer bursts, while Endurance works toward the boss fight.")
     },
     Section("At the cap: harder, not faster", C.hybrid) {
         Body("An exercise that spent a whole week starting at its cap, with every session Clean, is played harder on that day type the next week, one stage at a time. The BPM stays at the cap.")

@@ -329,7 +329,6 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
         val note = when {
             info.type == DayType.BENCHMARK -> "Unlocked: every exercise reached the cap on Endurance days. Today is fresh, after a rest day." to C.hybrid
             info.restWeek && info.type == DayType.REST -> "Deload week: full rest, no sessions. You can change it in Settings." to C.warm
-            info.converted -> "Every exercise hit the cap (${d.level.cap}) on ${info.slot.title} days, so this is an Endurance day until you pass the benchmark." to C.endurance
             info.deload && info.type.isTraining -> "Deload week: floor exercises only, half the sets, every set at the start BPM." + oneFoot to C.warm
             info.state == DayState.MAKEUP -> "Make-up session on one of your usual days off." to C.endurance
             info.noPedals && info.type.isTraining && info.session == null ->

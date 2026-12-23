@@ -144,7 +144,6 @@ fun CalendarScreen(vm: AppViewModel) {
             Hud(if (info.inProgram) info.type.dayName() else "—", 30.sp, if (info.inProgram) info.type.color() else C.muted, italic = true)
             when {
                 info.type == DayType.BENCHMARK -> Body("Benchmark at ${d.level.benchmarkBpm}: the next fresh day after it unlocked.", color = C.hybrid, size = 13.sp)
-                info.converted -> Body("Every exercise hit the cap on ${info.slot.title} days, so this is an Endurance day.", color = C.endurance, size = 13.sp)
                 info.restWeek && info.inProgram && info.type == DayType.REST -> Body("Deload week: full rest, no sessions.", color = C.warm, size = 13.sp)
                 info.deload && info.inProgram -> Body("Deload week: floor exercises only, half the sets, no ramp.", color = C.warm, size = 13.sp)
             }
@@ -203,18 +202,18 @@ fun ProgressScreen(vm: AppViewModel) {
                 val full = n == level.exercises.size
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Hud(t.title, 17.sp, t.color(), Modifier.weight(1f))
-                    if (full) { Chip(if (t == DayType.ENDURANCE) "Benchmark" else "→ Endurance", t.color(), size = 12.sp); HGap(8.dp) }
+                    if (full) { Chip(if (t == DayType.ENDURANCE) "Benchmark" else "Max", t.color(), size = 12.sp); HGap(8.dp) }
                     Hud("$n/${level.exercises.size}", 18.sp)
                 }
                 ProgressBar(maxOf(0.04f, n.toFloat() / level.exercises.size), t.color())
             }
-            Body("Speed or Hybrid days turn into Endurance days when every exercise is at the cap. The benchmark unlocks when every exercise is at the cap on Endurance days.", size = 13.sp)
+            Body("At the cap, Speed and Hybrid days stay what they are and get harder by stages. The benchmark unlocks when every exercise is at the cap on Endurance days.", size = 13.sp)
         }
         Card {
             Label("Form per exercise · last 2 weeks")
             val recent = d.calendar.recentRatings()
             // Balancing is per day type: an exercise at the cap on a day type gets no extra sets there.
-            val balanced = if (d.profile.prioritizeWeak) DayType.PROGRESSING.mapNotNull { t -> d.calendar.balancedSets(t, d.startBpms)?.let { t to it } } else emptyList()
+            val balanced = if (d.profile.prioritizeWeak) DayType.PROGRESSING.map { t -> t to d.calendar.balancedSets(t, d.startBpms) } else emptyList()
             level.exercises.forEach { ex ->
                 val r = recent[ex].orEmpty()
                 val clean = if (r.isEmpty()) null else r.count { it == FormRating.CLEAN }.toFloat() / r.size

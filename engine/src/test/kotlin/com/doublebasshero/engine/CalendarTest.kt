@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -72,13 +73,20 @@ class CalendarTest {
         assertTrue(c.day(LocalDate.of(2026, 10, 28)).noPedals.not(), "no-pedals mode itself stays off")
     }
 
-    @Test fun `maxed Speed turns future Speed days into Endurance`() {
+    @Test fun `maxed Speed days stay Speed days`() {
         val c = cal(sessions = listOf(saved(LocalDate.of(2026, 10, 19), DayType.SPEED, top = 119), saved(LocalDate.of(2026, 10, 20), DayType.HYBRID)))
         val nextMonday = c.day(LocalDate.of(2026, 10, 26))
         assertEquals(DayType.SPEED, nextMonday.slot)
-        assertEquals(DayType.ENDURANCE, nextMonday.type)
-        assertTrue(nextMonday.converted)
-        assertEquals(DayType.SPEED, c.day(LocalDate.of(2026, 10, 19)).type, "past days keep what was played")
+        assertEquals(DayType.SPEED, nextMonday.type)
+        assertEquals(DayType.SPEED, c.buildSession(LocalDate.of(2026, 10, 26), emptyMap())!!.dayType)
+        assertNotNull(c.balancedSets(DayType.SPEED, emptyMap()))
+    }
+
+    @Test fun `a Speed slot played as Endurance gives Speed back to the rest of the week`() {
+        val monday = saved(LocalDate.of(2026, 10, 19), DayType.ENDURANCE).copy(slot = DayType.ENDURANCE)
+        val week = cal(sessions = listOf(monday, saved(LocalDate.of(2026, 10, 20), DayType.HYBRID))).week(today.weekStart())
+        assertEquals(1, week.count { it.type == DayType.SPEED && it.date >= today })
+        assertEquals(3, week.count { it.type == DayType.ENDURANCE })
     }
 
     @Test fun `unlocked benchmark goes on the next fresh day`() {
@@ -143,7 +151,7 @@ class CalendarTest {
         assertEquals(LocalDate.of(2026, 10, 23), c.comebackDay(hd))
     }
 
-    @Test fun `Speed converts when every exercise is at its own cap`() {
+    @Test fun `Speed at every exercise's own cap stays Speed`() {
         val monday = LocalDate.of(2026, 10, 19)
         val speed = SavedSession(
             slot = DayType.SPEED,
@@ -154,8 +162,7 @@ class CalendarTest {
         )
         val sessions = listOf(speed, saved(LocalDate.of(2026, 10, 20), DayType.HYBRID))
         val c = cal(sessions = sessions, p = profile.copy(stepBacks = mapOf(hd to StepBack(1, stepped))))
-        assertEquals(DayType.ENDURANCE, c.day(LocalDate.of(2026, 10, 26)).type)
-        assertEquals(DayType.SPEED, cal(sessions = sessions).day(LocalDate.of(2026, 10, 26)).type, "99 isn't the cap without the step back")
+        assertEquals(DayType.SPEED, c.day(LocalDate.of(2026, 10, 26)).type)
         val plan = c.buildSession(today, emptyMap())!!
         assertEquals(99, plan.capOf(hd))
         assertEquals(99, plan.exercises.first { it.exercise == hd }.startBpm)

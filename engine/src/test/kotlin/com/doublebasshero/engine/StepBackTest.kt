@@ -81,9 +81,9 @@ class StepBackTest {
         val sameDay = session(day, DayType.HYBRID) { if (it == hd) clean(101, 104, 105) else clean(113, 116, 119) }
         val after = session(day.plusDays(1), DayType.SPEED) { if (it == hd) clean(91, 95, 99) else clean(111, 115, 119) }
         assertEquals(l4.exercises.toSet() - hd, CapRules.atCap(l4, DayType.SPEED, listOf(before), sb), "105–119 before the step back don't count")
-        assertFalse(CapRules.converts(l4, DayType.HYBRID, listOf(sameDay), sb), "105 on the same day is above 99: doesn't count")
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(before, after), sb))
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(before)), "without step backs: unchanged")
+        assertFalse(hd in CapRules.atCap(l4, DayType.HYBRID, listOf(sameDay), sb), "105 on the same day is above 99: doesn't count")
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(before, after), sb))
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(before)), "without step backs: unchanged")
     }
 
     @Test fun `comeback unlocks on its own cap, benchmark stays locked`() {

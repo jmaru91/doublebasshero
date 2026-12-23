@@ -55,11 +55,11 @@ class NoPedalsTest {
         exercises.map { ExerciseResult(it, listOf(SetResult(top - 2, FormRating.CLEAN, 2), SetResult(top, FormRating.CLEAN))) },
     )
 
-    @Test fun `floor-only sessions don't undo a converted Speed day`() {
+    @Test fun `floor-only sessions don't undo Pedal Normal at the cap`() {
         val pedals = session(0, DayType.SPEED, 119, l4.exercises)
         val holiday = session(7, DayType.SPEED, 119, NoPedals.exercises(l4))
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(pedals)))
-        assertTrue(CapRules.converts(l4, DayType.SPEED, listOf(pedals, holiday)), "Pedal Normal keeps its pre-holiday result")
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(pedals)))
+        assertEquals(l4.exercises.toSet(), CapRules.atCap(l4, DayType.SPEED, listOf(pedals, holiday)), "Pedal Normal keeps its pre-holiday result")
         assertEquals(119, CapRules.latestTop(l4, DayType.SPEED, PEDAL_NORMAL, listOf(pedals, holiday)))
     }
 

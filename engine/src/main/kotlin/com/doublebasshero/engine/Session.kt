@@ -25,7 +25,7 @@ data class PlannedExercise(
 data class SessionPlan(
     val level: Int,
     val dayType: DayType,
-    /** The week slot this session fills (before any Speed/Hybrid → Endurance conversion). */
+    /** The week slot this session fills: differs from [dayType] for the benchmark (and for Speed/Hybrid days older versions turned into Endurance). */
     val slot: DayType,
     val deload: Boolean,
     /** The warm-up's base tempo: the True BPM (for snapshots from versions without [trueBpm]). */

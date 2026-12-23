@@ -47,16 +47,14 @@ data class Profile(
 
 data class DayInfo(
     val date: LocalDate,
-    /** The week slot (S/H/E/R) before conversion. */
+    /** The week slot (S/H/E/R). */
     val slot: DayType,
-    /** What is actually played that day. */
+    /** What is actually played that day: the slot, or what a done day played, or the benchmark. */
     val type: DayType,
     val state: DayState,
     val inProgram: Boolean,
     val deload: Boolean,
     val cycleWeek: Int,
-    /** A Speed/Hybrid slot played as Endurance because every exercise hit the cap. */
-    val converted: Boolean,
     val session: SavedSession?,
     /** No-pedals mode is on for this day. */
     val noPedals: Boolean = false,
@@ -68,8 +66,7 @@ data class DayInfo(
 
 /**
  * Combines profile, saved sessions and this week's overrides into the calendar the
- * screens show: what each day is, what was done, deload weeks, Speed/Hybrid days
- * turned into Endurance, and the benchmark day.
+ * screens show: what each day is, what was done, deload weeks and the benchmark day.
  */
 class TrainingCalendar(
     val today: LocalDate,
@@ -117,12 +114,7 @@ class TrainingCalendar(
         val planned = weekPlan(date.weekStart()).days[date.dayIndex()]
         val restWeek = isRestWeek(date)
         val saved = byDate[date]
-        var type = saved?.result?.dayType ?: planned.type
-        var converted = false
-        if (saved == null && date >= today && CapRules.converts(level, planned.type, history, profile.stepBacks)) {
-            type = DayType.ENDURANCE
-            converted = true
-        }
+        val type = saved?.result?.dayType ?: planned.type
         return DayInfo(
             date = date,
             slot = planned.type,
@@ -132,7 +124,6 @@ class TrainingCalendar(
             // A done day keeps what was played, even if its week became (or stopped being) the deload later.
             deload = saved?.result?.deload ?: (restWeek || isDeload(date)),
             cycleWeek = profile.cycle.weekIndex(date),
-            converted = converted,
             session = saved,
             noPedals = profile.noPedalsOn(date),
             restWeek = restWeek,
@@ -168,7 +159,7 @@ class TrainingCalendar(
 
     fun day(date: LocalDate): DayInfo {
         val raw = rawDay(date)
-        return if (date == benchmarkDay) raw.copy(type = DayType.BENCHMARK, converted = false) else raw
+        return if (date == benchmarkDay) raw.copy(type = DayType.BENCHMARK) else raw
     }
 
     fun week(weekStart: LocalDate): List<DayInfo> = (0..6).map { day(weekStart.plusDays(it.toLong())) }
@@ -193,10 +184,9 @@ class TrainingCalendar(
 
     /**
      * Sets per exercise that weakness balancing gives a normal session of [type] right now
-     * (pedals, no deload), and the weak spot if any. Null when [type] has turned into Endurance.
+     * (pedals, no deload), and the weak spot if any.
      */
-    fun balancedSets(type: DayType, startBpms: Map<StartKey, Int>): Pair<Map<Exercise, Int>, Exercise?>? {
-        if (CapRules.converts(level, type, history, profile.stepBacks)) return null
+    fun balancedSets(type: DayType, startBpms: Map<StartKey, Int>): Pair<Map<Exercise, Int>, Exercise?> {
         val plan = SessionBuilder.build(
             level, type, type, profile.trueBpm, startBpms, recentRatings(), prioritizeWeak = true, deload = false,
             atCap = CapRules.atCap(level, type, history, profile.stepBacks),

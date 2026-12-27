@@ -56,7 +56,7 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
             return@Card
         }
         Hud("Full body · ~${RestRoutines.minutes(routine)}′", 24.sp, italic = true)
-        Body("Two easy rounds, then stretching. Light on the legs, so the next session starts fresh.", size = 13.sp)
+        Body("If you have time. Two easy rounds, then stretching, light on the legs.", size = 13.sp)
         Column {
             routine.strength.forEach { ex ->
                 Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))

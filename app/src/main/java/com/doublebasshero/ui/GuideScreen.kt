@@ -167,7 +167,7 @@ private val guideSections = listOf(
             TableRow(listOf("Speed", "1 bar 16ths, 3 bars rest", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.speed))
             TableRow(listOf("Hybrid", "1 bar 8ths, 1 bar 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.hybrid))
             TableRow(listOf("Endurance", "Non-stop 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.endurance))
-            TableRow(listOf("Rest", "No leg sets", "—"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.rest))
+            TableRow(listOf("Rest", "No leg workouts", "—"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.rest))
         }
         Example("Speed day at 130: play one bar of 16ths, rest three bars while the clicks go on, repeat for the whole set. You stay fresh, so the limit is pure speed.")
     },
@@ -182,7 +182,8 @@ private val guideSections = listOf(
         Example("Rest days Thursday and Sunday: Speed on Monday (fresh after Sunday), Hybrid Tuesday, Endurance Wednesday, Friday and Saturday.")
     },
     Section("Rest days", C.hybrid) {
-        Body("Today offers an optional full-body routine of about 10 minutes, with no equipment. It isn't a workout to push: it keeps the habit going and your legs fresh. It never counts as a session.")
+        Body("No leg workouts, so your legs recover. Everything else is free: play songs, work on your hands, or do nothing.")
+        Body("If you have time, Today also offers a full-body routine of about 10 minutes, with no equipment. It isn't a workout to push, and it never counts as a session.")
         Body("Two rounds of push-ups, a back exercise, a core exercise and glute bridges: 30 seconds of work, 15 of rest. Then four stretches, 30 seconds per side. Routines A and B take turns.")
         Body("Push-ups have no timer: tap Done, then correct the number if you did more or fewer. Reach both rounds and next time there's one rep more; miss twice in a row and it drops by one.")
         Example("You start at 3 + 3. Next time 4 + 3, then 4 + 4.")

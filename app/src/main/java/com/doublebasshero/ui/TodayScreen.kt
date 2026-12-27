@@ -324,7 +324,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                 DayType.ENDURANCE -> "Non-stop 16ths. Little rest, fatigue on purpose."
                 DayType.BENCHMARK -> "Boss fight. Warm-up, then 4:00 of non-stop 16ths at ${d.level.benchmarkBpm} on each exercise: " +
                     d.level.exercises.joinToString(" · ") { it.title } + ". All clean to level up."
-                DayType.REST -> "No drumming and no leg sets. Recovery is part of training: the next session starts fresh."
+                DayType.REST -> "No leg workouts today. Everything else is free: songs, hands, or nothing at all."
             },
         )
         val oneFoot = if (d.calendar.profile.oneFootOn(sel) && info.session == null) " One foot at a time: one foot plays, then the other; the last set of each exercise with both." else ""

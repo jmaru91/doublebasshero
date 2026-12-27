@@ -418,7 +418,7 @@ An option of no-pedals mode, for when there is no proper seat either and balanci
 
 ### 3.15 The rest-day routine
 
-An optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 10 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
+A rest day has **no leg workouts; everything else is free** (songs, hands, nothing at all), and the app asks for none of it. If there is time, it offers an optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 10 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
 
 | | A | B |
 |---|---|---|

@@ -9,13 +9,14 @@ The training method follows the Art of Double Bass routine: three pillars (form,
 - **Levels and quests**: 10 levels from 60 to 220 BPM. Your level comes from your True BPM: the speed at which you hold 4 minutes of non-stop 16ths with clean form.
 - **Weekly plan**: 1 Speed, 1 Hybrid and 3 Endurance days, built around your two usual days off. You can change a single week, and missed days are re-planned with a suggested make-up day.
 - **Guided sessions**:
-  - a warm-up of squats and Hand–Foot 16ths (a floor version in deload weeks and no-pedals mode), shown as drum notation;
+  - a warm-up that opens with squats, reverse lunges or jumping jacks, in turn, with an animated figure, then Hand–Foot 16ths as drum notation (a floor version in deload weeks and no-pedals mode);
   - each level's exercises, played with the day's pattern (bursts, 8ths/16ths intervals, or non-stop);
   - a BPM ramp from set to set.
 - **Form decides**: you rate every set (Clean / Shaky / Broken). Each week the app recommends new start BPMs, and you confirm or adjust them.
 - **Benchmark and level up**: the benchmark unlocks only when every exercise reaches the level's top BPM on Endurance days, and it is scheduled on a fresh day.
 - **No-pedals mode**: for holidays and travel. Switched on in Settings, with an optional return date. Floor exercises replace Pedal Normal and keep the same session length; the benchmark waits until you're back on pedals. Without a proper seat, **one foot at a time** splits the sets between the feet, with a voice cue to switch, and keeps your start BPMs as they are.
 - **3 + 1 cycle**: three hard weeks, then a deload week, light or full rest, which can be moved earlier or later. A week with fewer than 3 sessions counts as a deload.
+- **Rest-day routine**: optional, about 10 minutes, no equipment and light on the legs. Two rounds of push-ups, back, core and glute bridges, then stretching, with animated figures. Push-ups grow a rep at a time from what you actually did.
 - **Works with the screen off**:
   - quarter-note metronome, sample-accurate, with the beat-1 accent telling you the bar type;
   - voice prompts and end-of-rest cues;
@@ -39,6 +40,20 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 APKs are written to `app/build/outputs/apk/<debug|release>/`.
+
+## Releases
+
+GitHub Actions runs the tests and a debug build on every push. Pushing a tag also builds the release APK and publishes it on the Releases page. The tag must match `versionName` in `app/build.gradle.kts` (raise `versionCode` too):
+
+```bash
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+Once, before the first tag: add a repository secret named `KEYSTORE_BASE64` (Settings → Secrets and variables → Actions) with the debug keystore of the computer that built the installed app. With another key Android refuses the update, and uninstalling first deletes the training history.
+
+```bash
+base64 < ~/.android/debug.keystore
+```
 
 ## Project structure
 
@@ -69,4 +84,4 @@ On phones with aggressive battery management, set the app to "Unrestricted" so t
 
 ## Status
 
-Version 0.2.0. Flows tested on an Android 15 emulator; installed and launched on a Fairphone 4. Still to verify: audio by ear, headphone buttons, and reminders and the week rollover at their real times. See [docs/PLAN.md](docs/PLAN.md).
+Version 0.3.0. Flows tested on an Android 15 emulator; installed and launched on a Fairphone 4. Still to verify: audio by ear, headphone buttons, and reminders and the week rollover at their real times. See [docs/PLAN.md](docs/PLAN.md).

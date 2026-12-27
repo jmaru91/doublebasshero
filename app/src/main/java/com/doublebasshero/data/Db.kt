@@ -127,6 +127,16 @@ data class LevelEventEntity(
     val trueBpm: Int,
 )
 
+/** A rest-day routine done (§3.15): one per day. */
+@Entity(tableName = "rest_routine")
+data class RestRoutineEntity(
+    /** Epoch day. */
+    @PrimaryKey val date: Long,
+    val routine: String,
+    /** Push-ups per round, comma separated; empty = not counted. */
+    val pushUps: String,
+)
+
 @Dao
 interface TrainingDao {
     @Query("SELECT * FROM profile WHERE id = 0")
@@ -185,11 +195,20 @@ interface TrainingDao {
 
     @Query("SELECT * FROM level_event ORDER BY date")
     fun levelEvents(): Flow<List<LevelEventEntity>>
+
+    @Query("SELECT * FROM rest_routine ORDER BY date")
+    fun restRoutines(): Flow<List<RestRoutineEntity>>
+
+    @Query("SELECT * FROM rest_routine ORDER BY date")
+    suspend fun restRoutinesNow(): List<RestRoutineEntity>
+
+    @Upsert
+    suspend fun saveRestRoutine(r: RestRoutineEntity)
 }
 
 @Database(
-    entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class],
-    version = 9,
+    entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class, RestRoutineEntity::class],
+    version = 10,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
@@ -257,9 +276,16 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v10: rest-day routines done. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `rest_routine` (`date` INTEGER NOT NULL, `routine` TEXT NOT NULL, `pushUps` TEXT NOT NULL, PRIMARY KEY(`date`))")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
     }
 }

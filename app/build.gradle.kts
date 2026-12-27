@@ -14,8 +14,18 @@ android {
         applicationId = "com.doublebasshero"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    // The release build on GitHub gets the same debug key from a secret, so its APKs update the installed app.
+    System.getenv("DBH_KEYSTORE")?.let { path ->
+        signingConfigs.create("ci") {
+            storeFile = file(path)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -25,7 +35,7 @@ android {
         release {
             manifestPlaceholders["debugExported"] = "false"
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("ci") ?: signingConfigs.getByName("debug")
         }
     }
 

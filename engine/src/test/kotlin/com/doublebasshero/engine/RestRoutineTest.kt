@@ -1,0 +1,113 @@
+package com.doublebasshero.engine
+
+import org.junit.Test
+import java.time.LocalDate
+import kotlin.math.hypot
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RestRoutineTest {
+    private val monday = LocalDate.of(2026, 10, 19)
+    private val profile = Profile(
+        trueBpm = 112, restDays = setOf(3, 6), programStart = monday.minusWeeks(1), cycleStart = monday.minusWeeks(1), benchmarkUnlocked = false,
+    )
+
+    @Test fun `about 10 minutes, two rounds and then the stretching`() {
+        for (r in RestRoutine.entries) {
+            val s = RestRoutines.steps(r)
+            assertEquals(10, RestRoutines.minutes(r))
+            assertEquals(RoutinePhase.READY, s.first().phase)
+            assertEquals(RoutinePhase.WORK, s.last().phase, "no rest after the last exercise")
+            assertEquals(r.strength + r.strength + RestRoutines.STRETCHES, s.filter { it.phase == RoutinePhase.WORK }.map { it.exercise })
+            assertEquals(2, s.count { it.durationMs == null }, "only the push-ups wait for Done")
+        }
+        assertEquals(listOf(RestRoutine.A, RestRoutine.B, RestRoutine.A), (0..2).map { RestRoutines.next(it) })
+    }
+
+    @Test fun `push-ups grow a rep at a time and step back after two misses`() {
+        assertEquals(listOf(3, 3), PushUps.target(emptyList()))
+        assertEquals(listOf(4, 3), PushUps.target(listOf(listOf(3, 3))))
+        assertEquals(listOf(4, 4), PushUps.target(listOf(listOf(3, 3), listOf(4, 3))))
+        assertEquals(listOf(4, 4), PushUps.target(listOf(listOf(5, 4))), "both beaten: two reps more")
+        assertEquals(listOf(4, 3), PushUps.target(listOf(listOf(5, 3))), "one beaten: one more")
+        assertEquals(listOf(3, 3), PushUps.target(listOf(listOf(3, 2))), "missed once: the same again")
+        assertEquals(listOf(3, 2), PushUps.target(listOf(listOf(3, 2), listOf(2, 2))))
+        assertEquals(listOf(4, 3), PushUps.target(listOf(listOf(3, 2), listOf(3, 3), listOf(4, 2))), "not in a row")
+        assertEquals(listOf(3, 3), PushUps.target(listOf(emptyList(), listOf(3))), "incomplete entries don't count")
+        assertEquals(listOf(1, 1), PushUps.target(List(30) { listOf(0, 0) }))
+        assertEquals(listOf(20, 20), PushUps.target(List(60) { listOf(99, 99) }))
+        assertEquals(listOf(4, 3), PushUps.decode(PushUps.encode(listOf(4, 3))))
+        assertEquals(emptyList(), PushUps.decode(""))
+    }
+
+    @Test fun `push-ups are counted on Done and corrected during the rest`() {
+        var s = RestRoutines.advance(RoutineState(RestRoutine.A, listOf(4, 3)))
+        assertTrue(s.isPushUps)
+        s = RestRoutines.advance(s)
+        assertEquals(1, s.justCounted)
+        s = RestRoutines.correct(s, 1, 2)
+        assertEquals(mapOf(1 to 2), s.pushUps)
+        assertEquals(emptyList(), s.pushUpLog, "one round isn't a result yet")
+        assertFalse(s.canCount)
+        while (!s.isPushUps) { s = RestRoutines.advance(s); if (!s.isPushUps) assertNull(s.justCounted) }
+        assertTrue(s.canCount, "the first round is over")
+        val skipped = RestRoutines.advance(s, skip = true)
+        assertNull(skipped.justCounted)
+        assertEquals(emptyList(), skipped.pushUpLog)
+        s = RestRoutines.advance(s)
+        assertEquals(listOf(2, 3), s.pushUpLog)
+        while (!s.finished) s = RestRoutines.advance(s)
+        assertEquals(listOf(2, 3), s.pushUpLog)
+        assertEquals(s, RestRoutines.advance(s))
+    }
+
+    @Test fun `stretches change side halfway`() {
+        val stretch = RestRoutines.steps(RestRoutine.A).last()
+        assertFalse(RestRoutines.onSecondSide(stretch, 29_999))
+        assertTrue(RestRoutines.onSecondSide(stretch, 30_000))
+    }
+
+    @Test fun `offered on planned rest days only`() {
+        val ov = WeekOverrides(monday, unavailable = setOf(monday.plusDays(1)), makeupAccepted = false)
+        val offered = TrainingCalendar(monday, profile, emptyList(), ov).week(monday).filter { it.offersRoutine }.map { it.date.dayIndex() }
+        assertEquals(listOf(3, 6), offered, "not on the unavailable Tuesday")
+        assertFalse(TrainingCalendar(monday, profile, emptyList(), null).day(profile.programStart.minusDays(1)).offersRoutine, "before the program")
+        val rest = TrainingCalendar(monday, profile.copy(deloadRest = true, movedDeload = monday), emptyList(), null)
+        assertEquals(7, rest.week(monday).count { it.offersRoutine }, "every day of a deload week of full rest")
+    }
+
+    @Test fun `openers rotate, without jumping jacks on Speed days`() {
+        val c = TrainingCalendar(monday, profile, emptyList(), null)
+        val plans = (0L..41L).mapNotNull { c.buildSession(monday.plusDays(it), emptyMap()) }
+        plans.zipWithNext { a, b -> assertTrue(a.warmupRotation != b.warmupRotation) }
+        assertEquals(setOf(0, 1, 2), plans.map { it.warmupRotation }.toSet())
+        assertTrue(plans.filter { it.dayType == DayType.SPEED }.none { p -> p.warmup.any { it.title == "Jumping jacks" } })
+    }
+
+    @Test fun `the rest-day reminder names the routine and stops once it is done`() {
+        val day = NotificationDay(
+            date = monday, type = DayType.REST, estimatedMinutes = 0, pedalStartBpm = null, sessionDone = false, weekReviewPending = false,
+            reviewChanges = 0, benchmarkJustUnlockedFor = null, deloadStarts = false, cycleStarts = false, routineMinutes = 10,
+        )
+        val prefs = NotificationPrefs(enabled = NotificationType.entries.toSet())
+        assertEquals("Rest day · ~10 min", NotificationPlanner.plan(day, prefs).single().title)
+        assertTrue(NotificationPlanner.plan(day.copy(routineDone = true), prefs).isEmpty())
+        assertEquals("No leg work today.", NotificationPlanner.plan(day.copy(routineMinutes = null), prefs).single().text)
+    }
+
+    @Test fun `figures stay on the board with limbs of a steady length`() {
+        val all = Warmup.openers.flatten().mapNotNull { it.figure } + RestRoutine.entries.flatMap { it.exercises }.map { it.figure }
+        all.forEach { f ->
+            f.poses.forEach { p ->
+                val joints = listOf(p.head, p.shoulder, p.hip) + p.nearArm + p.farArm + p.nearLeg + p.farLeg
+                assertTrue(joints.all { it.x in 5f..145f && it.y in 0f..Figure.FLOOR }, "$p")
+                listOf(p.nearLeg, p.farLeg).forEach { leg ->
+                    listOf(p.hip to leg[0], leg[0] to leg[1]).forEach { (a, b) -> assertTrue(hypot(a.x - b.x, a.y - b.y) in 15f..26f, "$a $b") }
+                }
+            }
+            assertEquals(f.at(0.0), f.at(1.0))
+        }
+    }
+}

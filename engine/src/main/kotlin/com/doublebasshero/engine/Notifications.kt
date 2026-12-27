@@ -38,6 +38,9 @@ data class NotificationDay(
     val deloadRest: Boolean = false,
     /** Hard weeks in the cycle that starts. */
     val hardWeeks: Int = 3,
+    /** Length of the rest-day routine (§3.15), or null if the day has none. */
+    val routineMinutes: Int? = null,
+    val routineDone: Boolean = false,
 )
 
 enum class NotificationAction { START, NOT_TODAY, OPEN_REVIEW, OPEN }
@@ -83,7 +86,7 @@ object NotificationPlanner {
             texts += "New cycle: week 1 of ${day.hardWeeks}."
         }
         when {
-            day.sessionDone -> Unit
+            day.sessionDone || (day.type == DayType.REST && day.routineDone) -> Unit
             day.type == DayType.BENCHMARK && NotificationType.BENCHMARK_DAY in on -> {
                 types += NotificationType.BENCHMARK_DAY
                 titles += "Benchmark today"
@@ -99,8 +102,8 @@ object NotificationPlanner {
             }
             day.type == DayType.REST && NotificationType.REST_DAY in on -> {
                 types += NotificationType.REST_DAY
-                titles += "Rest day"
-                texts += "No leg work today."
+                titles += "Rest day" + (day.routineMinutes?.let { " · ~$it min" } ?: "")
+                texts += if (day.routineMinutes != null) "Full-body routine, light on the legs." else "No leg work today."
             }
         }
         if (types.isNotEmpty()) {

@@ -118,11 +118,11 @@ Rest Mon + Fri   →   R  S  H  E  R  E  E
 
 ### 3.6 Session structure
 
-1. **Warm-up (~5:50; ~3:50 in deload weeks and no-pedals mode, the closing rest included):** squats away from the kit, then hands and feet together in 16ths.
+1. **Warm-up (~5:50; ~3:50 in deload weeks and no-pedals mode, the closing rest included):** a bodyweight opener away from the kit, then hands and feet together in 16ths.
 
    | # | Exercise | What | Metronome (quarters) | Length |
    |---|---|---|---|---|
-   | 1 | **Squats** | 15 reps: 2 clicks down, 2 up (one bar per squat) | **60**, at every level | 1:00 |
+   | 1 | **Opener** (one per session, in turn) | **15 squats** (2 clicks down, 2 up), or **16 reverse lunges** (same tempo, changing leg), or **32 jumping jacks** (one per click) and **8 squats** | **60**, at every level | ~1:00 |
    | – | **Sit at the kit** | the app waits for **Ready** | — | — |
    | 2 | **Hand–Foot 1** | 16ths: **right foot on the beat**, left hand on the snare in between | **True BPM** | 2:00 |
    | 3 | **Hand–Foot 2** | 16ths: **right hand on the snare on the beat**, left foot in between | **True BPM** | 2:00 |
@@ -141,7 +141,9 @@ Rest Mon + Fri   →   R  S  H  E  R  E  E
    - **Short rest after the warm-up:** 20 s, like a rest between sets (§3.6): it counts down and the first exercise starts by itself. Part of the warm-up (an interruption there starts the warm-up over, §6.3b).
    - Total: about **5:30 + the sit-down** at every level (Hand–Foot is timed), floor version about **3:30 + the sit-down**.
 
-   On screen: **Squats** shows a big **Down / Up** following the clicks and "Rep 3 of 15". **Hand–Foot** is shown as **drum notation**: one bar of 16ths on a 5-line staff, kick in the first space and snare in the third, one stem-up voice with the 16ths beamed by beat, **R** or **L** under each note (feet in their colour, hands in white), and the note being played highlighted, following the metronome (four per click), with "Bar 12 of 59".
+   - **Openers take turns by date.** No jumping jacks on Speed days, and always squats before the boss fight: the calves must be fresh. No calf or tibialis raises: Floor Heel-Up and Heel-Down already work those muscles.
+
+   On screen: the opener shows an **animated figure** and a big cue (**Down / Up**, **Out / In**) following the clicks, and "Rep 3 of 15". **Hand–Foot** is shown as **drum notation**: one bar of 16ths on a 5-line staff, kick in the first space and snare in the third, one stem-up voice with the 16ths beamed by beat, **R** or **L** under each note (feet in their colour, hands in white), and the note being played highlighted, following the metronome (four per click), with "Bar 12 of 59".
 
    The other exercises in the PDF (Sticking, Solo Leg, Interval, Burst, Endurance) are not used: the day types replace Interval, Burst and Endurance.
 2. **Exercises** in the level's order, Pedal Normal last, each played with the day type's pattern. Every day type, Endurance included, uses the level table's sets with a ramp (no single long set).
@@ -414,6 +416,25 @@ An option of no-pedals mode, for when there is no proper seat either and balanci
 - Two full rest days per week are mandatory (a skipped day counts toward them).
 - Beginners should go slow enough not to accumulate too much fatigue.
 
+### 3.15 The rest-day routine
+
+An optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 10 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
+
+| | A | B |
+|---|---|---|
+| Push | Push-ups | Push-ups |
+| Back | Superman | Bird dog |
+| Core | Plank | Dead bug |
+| Glutes | Glute bridge | Glute bridge |
+
+- **Two rounds**, 30 s of work and 15 s of rest, then four **stretches** once: quads, hip flexors, calves, hamstrings, 30 s per side.
+- **A and B take turns**, by how many routines were done.
+- **Push-ups** have no timer: **Done** counts the target, and the number can be corrected during the rest and at the end. The target starts at **3 + 3**. Both rounds reached: one rep more in all (4 + 3, then 4 + 4), two if both were beaten. Missed: the same again; missed twice in a row: one less. A skipped round leaves the target as it is.
+- **Where:** Today, on rest days of the plan (also in a deload week of full rest); not on skipped or unavailable days. Once a day.
+- **Stopped early:** it can be counted from the end of the first round.
+- **What it doesn't touch:** it is not a session. The cycle, the week review, make-up days and "fresh day" rules still see a rest day.
+- It runs with the screen on. If the phone puts the app to sleep, it pauses.
+
 ---
 
 ## 4. Training engine
@@ -482,6 +503,7 @@ Session          { id, date, dayType, level, startedAt, endedAt, completed }
 SetLog           { sessionId, exerciseId, setIndex, bpm, durationSec, restAfterSec }
 SetRating        { sessionId, exerciseId, setIndex, rating (CLEAN|SHAKY|BROKEN) }
 CycleState       { cycleStart, movedDeload (Monday, or none), deloadRest, restWeeks (Mondays of the deload weeks fully rested), weekIndex, isDeload }
+RestRoutine      { date, routine (A|B), pushUps[2] or none }
 WeekOverride     { weekStart, unavailableDays[] }
 RampChoice       { sessionId, exerciseId, afterSet, delta (0|2|4) }
 BpmChange        { weekStart, exerciseId, dayType, fromBpm, recommendedBpm, toBpm, reason }
@@ -576,7 +598,7 @@ Tapping any day of the week previews its session. Only today's session can be st
 | Time since the interruption | What the app does |
 |---|---|
 | Same day, < 15 min | Card on Today: "Session interrupted at Floor Heel-Down, set 3/6." **Resume** restarts the interrupted set from the beginning, at the same BPM. Also **End and save** and **Discard** |
-| Same day, ≥ 15 min | Same card, but **Resume** first runs the warm-up again (§3.6, squats included) because the legs have gone cold, then restarts the interrupted set |
+| Same day, ≥ 15 min | Same card, but **Resume** first runs the warm-up again (§3.6, opener included) because the legs have gone cold, then restarts the interrupted set |
 | A later day | No resume: the day is over. The finished sets are saved automatically as a **partial** session on the original day, and Today shows a one-time notice ("Wednesday's session was interrupted: 7 of 12 sets saved") |
 
 - On a **Speed day**, the resume always includes the warm-up: the point of Speed is starting fresh and properly warmed up.
@@ -639,7 +661,7 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 | **Benchmark unlocked** | When the week review unlocks it | "Benchmark unlocked: Friday, 120 BPM." | On |
 | **Benchmark day** | Morning of the benchmark day | "Benchmark today. Warm up and stay fresh." | On |
 | **Deload / new cycle** | First day of the deload week, and of the next week 1 | "Deload week: floor exercises only, half the sets, no ramp." (full rest: "Deload week: full rest, no sessions.") / "New cycle: week 1 of 3." | On |
-| **Rest day** | Rest days | "Rest day: no leg work." | Off |
+| **Rest day** | Rest days | "Rest day · ~10 min. Full-body routine, light on the legs." Not once the routine is done | Off |
 
 **During a session** (foreground service, required by Android to keep the metronome running):
 - A persistent notification shows the exercise, set and BPM, with **Pause** and **Skip** buttons on the lock screen.

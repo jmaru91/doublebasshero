@@ -62,6 +62,9 @@ data class DayInfo(
     val restWeek: Boolean = false,
 ) {
     val canStart: Boolean get() = type.isTraining && (state == DayState.PLANNED || state == DayState.MAKEUP)
+
+    /** A rest day of the plan, which offers the rest-day routine (§3.15); skipped and unavailable days don't. */
+    val offersRoutine: Boolean get() = inProgram && type == DayType.REST && state == DayState.REST
 }
 
 /**
@@ -210,6 +213,7 @@ class TrainingCalendar(
                 comebacks = if (info.deload) emptySet() else comebacksOn(date),
                 capStages = capStages,
                 oneFoot = profile.oneFootOn(date),
+                warmupRotation = Warmup.rotationFor(date, info.type),
             )
             else -> null
         }

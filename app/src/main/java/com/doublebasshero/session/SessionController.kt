@@ -201,7 +201,7 @@ class SessionController(
         speakerSay(
             when (step) {
                 is Step.Warmup -> (if (step.rewarm) "Re-warm-up. " else "") + r.plan.warmup[step.index].let { ex ->
-                    if (ex.kind == WarmupKind.SQUATS) "${ex.title}. ${Warmup.SQUAT_REPS} reps." else "${ex.title}. ${r.plan.warmupBpm(step.index)}."
+                    if (ex.kind == WarmupKind.BODYWEIGHT) "${ex.title}. ${ex.reps} reps." else "${ex.title}. ${r.plan.warmupBpm(step.index)}."
                 }
                 is Step.SitDown -> Warmup.sitDownTitle(r.plan.floorWarmup) + "."
                 is Step.WarmupRest -> "Rest."

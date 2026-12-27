@@ -177,12 +177,13 @@ enum class FormRating(val score: Int, val title: String) {
     BROKEN(0, "Broken"),
 }
 
-enum class WarmupKind { SQUATS, HAND_FOOT }
+enum class WarmupKind { BODYWEIGHT, HAND_FOOT }
 
 /**
  * A warm-up exercise (§3.6). Hand–Foot: one bar of 16ths, repeated, one character per
  * 16th: [feet] 'R' / 'L' = which foot, [snare] 'R' / 'L' = which hand, '-' = silent.
- * It plays [tempo] × the True BPM, for at least [seconds] in whole bars. Squats have no notes.
+ * It plays [tempo] × the True BPM, for at least [seconds] in whole bars. Bodyweight exercises have no
+ * notes: [reps] reps, [repsPerBar] in a bar, with a cue for the first and the second half of a rep.
  */
 data class WarmupExercise(
     val kind: WarmupKind,
@@ -192,26 +193,53 @@ data class WarmupExercise(
     val snare: String = "",
     val tempo: Double = 1.0,
     val seconds: Int = 0,
+    val reps: Int = 0,
+    val repsPerBar: Int = 1,
+    val cues: Pair<String, String> = "" to "",
+    val figure: Figure? = null,
 )
 
 object Warmup {
-    const val SQUAT_REPS = 15
-    /** Squats: 2 clicks down, 2 up, at the same tempo at every level. */
-    const val SQUAT_BPM = 60
+    /** Bodyweight exercises play at the same tempo at every level. */
+    const val BODYWEIGHT_BPM = 60
 
-    private val squats = WarmupExercise(WarmupKind.SQUATS, "Squats", "$SQUAT_REPS reps · 2 clicks down, 2 up")
+    private fun squats(reps: Int) = WarmupExercise(
+        WarmupKind.BODYWEIGHT, "Squats", "$reps reps · 2 clicks down, 2 up", reps = reps, cues = "Down" to "Up", figure = Figures.SQUAT,
+    )
+
+    // An even number: the same reps for each leg.
+    private val lunges = WarmupExercise(
+        WarmupKind.BODYWEIGHT, "Reverse lunges", "16 reps · step back, change leg every rep: 2 clicks down, 2 up",
+        reps = 16, cues = "Down" to "Up", figure = Figures.LUNGE,
+    )
+
+    // Half a minute: more jumps would tire the calves right before the sets.
+    private val jacks = WarmupExercise(
+        WarmupKind.BODYWEIGHT, "Jumping jacks", "32 reps · one per click",
+        reps = 32, repsPerBar = 4, cues = "Out" to "In", figure = Figures.JACK,
+    )
+
+    /** What opens the warm-up, about a minute: one of these per session, in turn (§3.6). */
+    val openers: List<List<WarmupExercise>> = listOf(listOf(squats(15)), listOf(lunges), listOf(jacks, squats(8)))
+    private const val LUNGES = 1
+    private const val JACKS = 2
+
+    /** Which of the [openers] a session of [type] on [date] gets. No jumping jacks on Speed days: fresh legs. */
+    fun rotationFor(date: java.time.LocalDate, type: DayType): Int {
+        val turn = date.toEpochDay().mod(openers.size)
+        return if (type == DayType.SPEED && turn == JACKS) LUNGES else turn
+    }
 
     /**
-     * The warm-up of a session: squats, then Hand–Foot 1 and 2. [floor] (deload weeks,
+     * The warm-up of a session: an opener ([rotation]), then Hand–Foot 1 and 2. [floor] (deload weeks,
      * no-pedals mode): foot on the floor, 1:00 each at 85% of the True BPM instead of
      * 2:00 at the True BPM.
      */
-    fun exercises(floor: Boolean): List<WarmupExercise> {
+    fun exercises(floor: Boolean, rotation: Int = 0): List<WarmupExercise> {
         val (tempo, seconds) = if (floor) 0.85 to 60 else 1.0 to 120
         val where = if (floor) "on the floor" else "on the pedal"
         val hand = if (floor) "snare or thigh" else "snare"
-        return listOf(
-            squats,
+        return openers[rotation.mod(openers.size)] + listOf(
             WarmupExercise(
                 WarmupKind.HAND_FOOT, "Hand–Foot 1", "16ths · right foot $where on the beat, left hand on the $hand",
                 feet = "R-".repeat(8), snare = "-L".repeat(8), tempo = tempo, seconds = seconds,
@@ -223,18 +251,18 @@ object Warmup {
         )
     }
 
-    /** The pause after the squats, until Ready. */
+    /** The pause after the opener, until Ready. */
     fun sitDownTitle(floor: Boolean): String = if (floor) "Sit down" else "Sit at the kit"
 
     /** Metronome tempo (quarter clicks); [base] is the True BPM. */
     fun bpm(ex: WarmupExercise, base: Int): Int =
-        if (ex.kind == WarmupKind.SQUATS) SQUAT_BPM else (base * ex.tempo).toInt().coerceAtLeast(MIN_BPM)
+        if (ex.kind == WarmupKind.BODYWEIGHT) BODYWEIGHT_BPM else (base * ex.tempo).toInt().coerceAtLeast(MIN_BPM)
 
     const val MIN_BPM = 40
 
-    /** Squats: one bar per rep. Hand–Foot: the fewest whole bars (4 clicks each) that fill its time. */
+    /** Bodyweight: the bars its reps take. Hand–Foot: the fewest whole bars (4 clicks each) that fill its time. */
     fun bars(ex: WarmupExercise, bpm: Int): Int =
-        if (ex.kind == WarmupKind.SQUATS) SQUAT_REPS else (ex.seconds * bpm + 239) / 240
+        if (ex.kind == WarmupKind.BODYWEIGHT) ex.reps / ex.repsPerBar else (ex.seconds * bpm + 239) / 240
 
     /** Exact length in ms (count-in excluded). */
     fun millis(ex: WarmupExercise, bpm: Int): Long = bars(ex, bpm) * 4 * 60_000L / bpm

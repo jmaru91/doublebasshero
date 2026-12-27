@@ -49,9 +49,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             DbhTheme {
                 val live by vm.live.collectAsState()
-                LaunchedEffect(live != null && live?.outcome == null) {
-                    // Keep the screen on while a session is running in the foreground.
-                    if (live != null && live?.outcome == null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val routine by vm.routine.state.collectAsState()
+                val awake = (live != null && live?.outcome == null) || routine?.runner?.finished == false
+                LaunchedEffect(awake) {
+                    // Keep the screen on while a session or a routine is running in the foreground.
+                    if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 App(vm, requestNotifications = ::requestNotifications)
@@ -79,17 +81,22 @@ fun App(vm: AppViewModel, requestNotifications: () -> Unit) {
     val screen by vm.screen.collectAsState()
     val ready by vm.ready.collectAsState()
     val live by vm.live.collectAsState()
+    val routine by vm.routine.state.collectAsState()
     val data by vm.data.collectAsState()
     Box(Modifier.fillMaxSize().background(C.night).statusBarsPadding().navigationBarsPadding()) {
         if (!ready) return@Box
         // A live session always wins: the player is where it belongs.
-        val current = if (live != null && screen != Screen.Onboarding || live?.placement == true) Screen.Player else screen
+        val current = when {
+            live != null && screen != Screen.Onboarding || live?.placement == true -> Screen.Player
+            routine != null -> Screen.Routine
+            else -> screen
+        }
         if (current != Screen.Onboarding && current != Screen.Player && data == null) {
             Box(Modifier.fillMaxSize())
             return@Box
         }
         val tabs = listOf(Screen.Today, Screen.Calendar, Screen.Progress, Screen.Levels)
-        BackHandler(enabled = current != Screen.Today && current != Screen.Player && current != Screen.Onboarding) { vm.go(Screen.Today) }
+        BackHandler(enabled = current != Screen.Today && current != Screen.Player && current != Screen.Routine && current != Screen.Onboarding) { vm.go(Screen.Today) }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 when (current) {
@@ -103,6 +110,7 @@ fun App(vm: AppViewModel, requestNotifications: () -> Unit) {
                     Screen.Review -> ReviewScreen(vm)
                     Screen.EditWeek -> EditWeekScreen(vm)
                     Screen.Player -> PlayerScreen(vm)
+                    Screen.Routine -> RoutineScreen(vm)
                     is Screen.LevelUp -> LevelUpScreen(vm, current)
                 }
             }

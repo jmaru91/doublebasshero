@@ -40,6 +40,8 @@ data class SessionPlan(
     val trueBpm: Int = 0,
     /** No-pedals mode, one foot at a time (§3.13c): every set but each exercise's last is split between the feet. */
     val oneFoot: Boolean = false,
+    /** Which opener the warm-up plays (§3.6); 0 = squats, as in snapshots from older versions. */
+    val warmupRotation: Int = 0,
 ) {
     /** Every set at the start BPM: deload weeks and one-foot sessions. */
     val noRamp: Boolean get() = deload || oneFoot
@@ -47,7 +49,7 @@ data class SessionPlan(
     /** Deload weeks and no-pedals mode warm up on the floor (§3.6). */
     val floorWarmup: Boolean get() = deload || noPedals
 
-    val warmup: List<WarmupExercise> get() = Warmup.exercises(floorWarmup)
+    val warmup: List<WarmupExercise> get() = Warmup.exercises(floorWarmup, warmupRotation)
 
     /** Warm-up tempo for exercise [index]; older snapshots fall back to their saved tempo. */
     fun warmupBpm(index: Int): Int = Warmup.bpm(warmup[index], if (trueBpm > 0) trueBpm else warmupBpm)
@@ -89,6 +91,7 @@ object SessionBuilder {
         comebacks: Set<Exercise> = emptySet(),
         capStages: Map<StartKey, Int> = emptyMap(),
         oneFoot: Boolean = false,
+        warmupRotation: Int = 0,
     ): SessionPlan {
         require(dayType in DayType.PROGRESSING)
         require(!oneFoot || noPedals) { "one foot at a time is part of no-pedals mode" }
@@ -109,6 +112,7 @@ object SessionBuilder {
             noPedals = noPedals,
             trueBpm = trueBpm,
             oneFoot = oneFoot,
+            warmupRotation = warmupRotation,
             exercises = base.keys.map { ex ->
                 val n = sets.getValue(ex)
                 val start = startOf(ex)
@@ -170,7 +174,7 @@ sealed class Step {
     @Serializable
     data class Warmup(val index: Int, val rewarm: Boolean = false) : Step()
 
-    /** After the squats: sit at the kit (or down, on the floor warm-up), then Ready. */
+    /** After the bodyweight exercises: sit at the kit (or down, on the floor warm-up), then Ready. */
     @Serializable
     data class SitDown(val rewarm: Boolean = false) : Step()
 
@@ -247,9 +251,10 @@ object SessionRunner {
         return out
     }
 
-    /** The warm-up as steps: each exercise, the sit-down pause right after the squats, and a short rest at the end. */
+    /** The warm-up as steps: each exercise, the sit-down pause right after the bodyweight part, and a short rest at the end. */
     fun warmupSteps(plan: SessionPlan, rewarm: Boolean): List<Step> = plan.warmup.flatMapIndexed { i, ex ->
-        listOf(Step.Warmup(i, rewarm)) + if (ex.kind == WarmupKind.SQUATS) listOf(Step.SitDown(rewarm)) else emptyList()
+        val lastBodyweight = ex.kind == WarmupKind.BODYWEIGHT && plan.warmup.getOrNull(i + 1)?.kind != WarmupKind.BODYWEIGHT
+        listOf(Step.Warmup(i, rewarm)) + if (lastBodyweight) listOf(Step.SitDown(rewarm)) else emptyList()
     } + Step.WarmupRest(rewarm)
 
     fun isWarmup(step: Step): Boolean = step is Step.Warmup || step is Step.SitDown || step is Step.WarmupRest
@@ -296,8 +301,8 @@ object SessionRunner {
 
     /** What the metronome plays during [step], one entry per quarter beat. */
     fun pattern(state: RunnerState, step: Step? = state.step): List<BarKind> = when (step) {
-        // One bar per squat (low accent); Hand–Foot is 16ths (high accent).
-        is Step.Warmup -> List(4) { if (state.plan.warmup[step.index].kind == WarmupKind.SQUATS) BarKind.EIGHTHS else BarKind.SIXTEENTHS }
+        // Bodyweight exercises (low accent); Hand–Foot is 16ths (high accent).
+        is Step.Warmup -> List(4) { if (state.plan.warmup[step.index].kind == WarmupKind.BODYWEIGHT) BarKind.EIGHTHS else BarKind.SIXTEENTHS }
         is Step.Work -> Patterns.beats(state.plan.dayType, state.plan.capStageOf(step.exercise))
         is Step.BenchmarkTest, is Step.ComebackTest -> Patterns.beats(DayType.BENCHMARK)
         else -> emptyList()

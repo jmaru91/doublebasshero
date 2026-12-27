@@ -36,7 +36,7 @@ class SessionTest {
     @Test fun `warm-up is squats, then Hand-Foot 1 and 2 in 16ths`() {
         val w = plan().warmup
         assertEquals(listOf("Squats", "Hand–Foot 1", "Hand–Foot 2"), w.map { it.title })
-        assertEquals(listOf(WarmupKind.SQUATS, WarmupKind.HAND_FOOT, WarmupKind.HAND_FOOT), w.map { it.kind })
+        assertEquals(listOf(WarmupKind.BODYWEIGHT, WarmupKind.HAND_FOOT, WarmupKind.HAND_FOOT), w.map { it.kind })
         assertEquals("R-".repeat(8), w[1].feet, "Hand–Foot 1: right foot on the beat")
         assertEquals("-L".repeat(8), w[1].snare, "left hand on the snare in between")
         assertEquals("-L".repeat(8), w[2].feet, "Hand–Foot 2: left foot in between")
@@ -52,6 +52,19 @@ class SessionTest {
         assertEquals(59, at117.warmupBars(1), "the fewest whole bars that fill 2:00")
         assertEquals(59 * 4 * 60_000L / 117, SessionRunner.stepMillis(at117, Step.Warmup(1)))
         assertEquals(60, SessionBuilder.build(Levels.byNumber(10), DayType.ENDURANCE, DayType.ENDURANCE, 220, emptyMap(), emptyMap(), false, false).warmupBpm(0), "squats: same tempo at every level")
+    }
+
+    @Test fun `the opener takes turns, about a minute each`() {
+        val plans = (0..2).map { r -> SessionBuilder.build(l4, DayType.ENDURANCE, DayType.ENDURANCE, 112, emptyMap(), emptyMap(), false, false, warmupRotation = r) }
+        val titles = plans.map { p -> p.warmup.filter { it.kind == WarmupKind.BODYWEIGHT }.map { it.title } }
+        assertEquals(listOf(listOf("Squats"), listOf("Reverse lunges"), listOf("Jumping jacks", "Squats")), titles)
+        assertEquals(listOf(60, 64, 64), plans.map { p -> p.warmup.indices.filter { p.warmup[it].kind == WarmupKind.BODYWEIGHT }.sumOf { SessionRunner.hintSeconds(p, Step.Warmup(it)) } })
+        plans.forEach { p -> assertEquals(listOf("Hand–Foot 1", "Hand–Foot 2"), p.warmup.takeLast(2).map { it.title }) }
+        assertEquals(
+            listOf(Step.Warmup(0), Step.Warmup(1), Step.SitDown(), Step.Warmup(2), Step.Warmup(3), Step.WarmupRest()),
+            SessionRunner.steps(plans[2]).take(6), "one sit-down, after the squats",
+        )
+        assertEquals("Squats", SessionBuilder.benchmark(l4, 120, 112, placement = false).warmup.first().title, "the boss fight keeps the squats")
     }
 
     @Test fun `deload weeks and no-pedals mode play the floor warm-up`() {

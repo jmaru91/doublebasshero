@@ -167,7 +167,7 @@ private val guideSections = listOf(
             TableRow(listOf("Speed", "1 bar 16ths, 3 bars rest", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.speed))
             TableRow(listOf("Hybrid", "1 bar 8ths, 1 bar 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.hybrid))
             TableRow(listOf("Endurance", "Non-stop 16ths", "Short, long between exercises"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.endurance))
-            TableRow(listOf("Rest", "No leg work at all", "—"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.rest))
+            TableRow(listOf("Rest", "No leg sets", "—"), listOf(0.26f, 0.44f, 0.3f), colors = listOf(C.rest))
         }
         Example("Speed day at 130: play one bar of 16ths, rest three bars while the clicks go on, repeat for the whole set. You stay fresh, so the limit is pure speed.")
     },
@@ -181,16 +181,22 @@ private val guideSections = listOf(
         )
         Example("Rest days Thursday and Sunday: Speed on Monday (fresh after Sunday), Hybrid Tuesday, Endurance Wednesday, Friday and Saturday.")
     },
+    Section("Rest days", C.hybrid) {
+        Body("Today offers an optional full-body routine of about 10 minutes, with no equipment. It isn't a workout to push: it keeps the habit going and your legs fresh. It never counts as a session.")
+        Body("Two rounds of push-ups, a back exercise, a core exercise and glute bridges: 30 seconds of work, 15 of rest. Then four stretches, 30 seconds per side. Routines A and B take turns.")
+        Body("Push-ups have no timer: tap Done, then correct the number if you did more or fewer. Reach both rounds and next time there's one rep more; miss twice in a row and it drops by one.")
+        Example("You start at 3 + 3. Next time 4 + 3, then 4 + 4.")
+    },
     Section("A session", C.hybrid) {
-        Body("1. Warm-up (~5 min): 15 squats at 60 BPM (2 clicks down, 2 up), then you sit at the kit and tap Ready: 10 seconds later the metronome goes on. Then 16ths alternating hand and foot at your True BPM: Hand–Foot 1, right foot on the beat and left hand on the snare, 2:00; Hand–Foot 2, right hand on the snare on the beat and left foot, 2:00. A bar of count-in before each, and a 20-second rest before the first exercise.")
-        Body("In deload weeks and in no-pedals mode the warm-up moves to the floor: the same squats, then each Hand–Foot for 1:00 at 85% of your True BPM, the foot tapping on the floor and the hand on the snare or your thigh.")
+        Body("1. Warm-up (~5 min): about a minute of bodyweight work at 60 BPM: 15 squats, 16 reverse lunges, or 32 jumping jacks and 8 squats, in turn (no jumping jacks on Speed days). Then you sit at the kit and tap Ready: 10 seconds later the metronome goes on. Then 16ths alternating hand and foot at your True BPM: Hand–Foot 1, right foot on the beat and left hand on the snare, 2:00; Hand–Foot 2, right hand on the snare on the beat and left foot, 2:00. A bar of count-in before each, and a 20-second rest before the first exercise.")
+        Body("In deload weeks and in no-pedals mode the warm-up moves to the floor: the same bodyweight work, then each Hand–Foot for 1:00 at 85% of your True BPM, the foot tapping on the floor and the hand on the snare or your thigh.")
         Body("2. The exercises of your level, in order, Pedal Normal last, each with the day's pattern and the level's sets.")
         Body("3. Rests are timers: 20 seconds between sets, 1 minute between exercises. When the time is up the next set starts by itself, so you never have to get up. Rate your set before then; Ready goes on early, Pause stops the countdown.")
         Example(
             "Level 4 Endurance day: warm-up, then Floor Hip 3 × 2′, Floor Heel-Up 3 × 2′, Floor Heel-Down 3 × 2′, Pedal Normal 3 × 2′.",
             "20 s rest between sets, 1 minute between exercises. About 35 minutes.",
         )
-        Example("True BPM 117: squats at 60, then Hand–Foot 1 and 2 at 117 (59 bars each). In a deload week: Hand–Foot at 99, 25 bars each.")
+        Example("True BPM 117: bodyweight work at 60, then Hand–Foot 1 and 2 at 117 (59 bars each). In a deload week: Hand–Foot at 99, 25 bars each.")
     },
     Section("The ramp", C.endurance) {
         Body("Set 1 starts at that exercise's start BPM for the day type. Your rating sets the next set's BPM; you don't choose the step. Two Clean sets in a row mean you're strong enough to push: double step. Never above the cap.")
@@ -300,7 +306,7 @@ private val guideSections = listOf(
         Table {
             TableRow(listOf("Back after", "What happens"), listOf(0.3f, 0.7f), header = true)
             TableRow(listOf("< 15 min", "Resume restarts the interrupted set, same BPM."), listOf(0.3f, 0.7f))
-            TableRow(listOf("≥ 15 min", "The warm-up again, squats included, then the set. Always on Speed days."), listOf(0.3f, 0.7f))
+            TableRow(listOf("≥ 15 min", "The whole warm-up again, then the set. Always on Speed days."), listOf(0.3f, 0.7f))
             TableRow(listOf("Next day", "No resume: the finished sets are saved as a partial session."), listOf(0.3f, 0.7f))
         }
         Example("Battery dies during Floor Heel-Down set 3 of 6. You plug in and reopen 30 minutes later: warm-up, then set 3 again at the same BPM.")

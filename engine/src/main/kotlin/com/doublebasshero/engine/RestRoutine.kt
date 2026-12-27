@@ -1,0 +1,162 @@
+package com.doublebasshero.engine
+
+/** One exercise of the rest-day routine (§3.15): bodyweight, on the floor. */
+data class RoutineExercise(
+    val title: String,
+    /** How to do it, with an easier option where it helps. */
+    val how: String,
+    val figure: Figure,
+    /** One side for the first half, the other side for the second. */
+    val switchSides: Boolean = false,
+)
+
+/**
+ * The optional full-body routine of a rest day (§3.15): a habit, not a gym workout, and light on
+ * the legs because the next session is often Speed. Two versions take turns; the stretching is the same.
+ */
+enum class RestRoutine(val title: String, val strength: List<RoutineExercise>) {
+    A(
+        "Routine A",
+        listOf(
+            RestRoutines.PUSH_UPS,
+            RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold 2 seconds, lower. Easier: chest and arms only.", Figures.SUPERMAN),
+            RoutineExercise("Plank", "On your forearms, body in one line. Easier: knees down.", Figures.PLANK),
+            RestRoutines.GLUTE_BRIDGE,
+        ),
+    ),
+    B(
+        "Routine B",
+        listOf(
+            RestRoutines.PUSH_UPS,
+            RoutineExercise("Bird dog", "On all fours: reach the opposite arm and leg, hold 2 seconds, change.", Figures.BIRD_DOG),
+            RoutineExercise("Dead bug", "On your back: lower the opposite arm and leg, lower back on the floor.", Figures.DEAD_BUG),
+            RestRoutines.GLUTE_BRIDGE,
+        ),
+    );
+
+    val exercises: List<RoutineExercise> get() = strength + RestRoutines.STRETCHES
+}
+
+enum class RoutinePhase { READY, WORK, REST }
+
+/**
+ * A piece of the routine. [exercise]: the one being done or, in READY and REST, the next one.
+ * [round]: 1 or 2 in the strength part, 0 = stretching. [durationMs] null: waits for Done (push-ups).
+ */
+data class RoutineStep(val phase: RoutinePhase, val exercise: RoutineExercise, val round: Int, val durationMs: Long?)
+
+/** The routine in progress. [pushUps]: reps done per round; a skipped round is missing. */
+data class RoutineState(
+    val routine: RestRoutine,
+    val target: List<Int>,
+    val steps: List<RoutineStep> = RestRoutines.steps(routine),
+    val index: Int = 0,
+    val pushUps: Map<Int, Int> = emptyMap(),
+) {
+    val step: RoutineStep? get() = steps.getOrNull(index)
+    val finished: Boolean get() = index >= steps.size
+    val isPushUps: Boolean get() = step?.let { it.phase == RoutinePhase.WORK && it.durationMs == null } == true
+
+    /** The round of push-ups just done, whose count can be corrected during this rest. */
+    val justCounted: Int? get() = steps.getOrNull(index - 1)
+        ?.takeIf { step?.phase == RoutinePhase.REST && it.durationMs == null }?.round?.takeIf { it in pushUps }
+
+    /** Stopped early: from the end of the first round it can still be counted as done. */
+    val canCount: Boolean get() = index > steps.indexOfLast { it.phase == RoutinePhase.WORK && it.round == 1 }
+
+    /** The reps to store, or empty unless both rounds were counted. */
+    val pushUpLog: List<Int> get() = if (pushUps.size == RestRoutines.ROUNDS) pushUps.toSortedMap().values.toList() else emptyList()
+}
+
+object RestRoutines {
+    const val READY_SEC = 10
+    const val WORK_SEC = 30
+    const val REST_SEC = 15
+    /** One stretch, both sides: 30 seconds each. */
+    const val STRETCH_SEC = 60
+    const val STRETCH_REST_SEC = 5
+    const val ROUNDS = 2
+    /** What a round of push-ups counts for in the estimate. */
+    const val PUSH_UPS_SEC = 20
+
+    val PUSH_UPS = RoutineExercise("Push-ups", "Body in one line, chest toward the floor. Stop before your form breaks.", Figures.PUSH_UP)
+    val GLUTE_BRIDGE = RoutineExercise("Glute bridge", "On your back, feet flat: lift the hips, squeeze, lower slowly.", Figures.GLUTE_BRIDGE)
+
+    val STRETCHES = listOf(
+        RoutineExercise("Quad stretch", "Standing, a hand on the wall: hold one foot behind you, knees close.", Figures.QUAD_STRETCH, switchSides = true),
+        RoutineExercise("Hip flexor stretch", "One knee down: chest up, ease the hips forward.", Figures.HIP_FLEXOR, switchSides = true),
+        RoutineExercise("Calf stretch", "Hands on the wall, back leg straight, heel on the floor.", Figures.CALF_STRETCH, switchSides = true),
+        RoutineExercise("Hamstring stretch", "One leg straight in front, heel down: lean from the hips, back straight.", Figures.HAMSTRING, switchSides = true),
+    )
+
+    /** A and B take turns, by how many routines were done before. */
+    fun next(doneBefore: Int): RestRoutine = RestRoutine.entries[doneBefore.mod(RestRoutine.entries.size)]
+
+    /** Get ready, two rounds of strength, then the stretching once; a rest in between, none after the last. */
+    fun steps(routine: RestRoutine): List<RoutineStep> {
+        val order = (1..ROUNDS).flatMap { r -> routine.strength.map { it to r } } + STRETCHES.map { it to 0 }
+        return order.flatMapIndexed { i, (ex, round) ->
+            val before = when {
+                i == 0 -> RoutineStep(RoutinePhase.READY, ex, round, READY_SEC * 1000L)
+                order[i - 1].second == 0 -> RoutineStep(RoutinePhase.REST, ex, round, STRETCH_REST_SEC * 1000L)
+                else -> RoutineStep(RoutinePhase.REST, ex, round, REST_SEC * 1000L)
+            }
+            val work = when {
+                ex == PUSH_UPS -> null
+                round == 0 -> STRETCH_SEC * 1000L
+                else -> WORK_SEC * 1000L
+            }
+            listOf(before, RoutineStep(RoutinePhase.WORK, ex, round, work))
+        }
+    }
+
+    fun minutes(routine: RestRoutine): Int = ((steps(routine).sumOf { it.durationMs ?: (PUSH_UPS_SEC * 1000L) } + 30_000) / 60_000).toInt()
+
+    /** Next step. Done on push-ups counts the target reps, to correct during the rest; [skip] counts nothing. */
+    fun advance(state: RoutineState, skip: Boolean = false): RoutineState {
+        val step = state.step ?: return state
+        val counted = if (state.isPushUps && !skip) state.pushUps + (step.round to state.target[step.round - 1]) else state.pushUps
+        return state.copy(index = state.index + 1, pushUps = counted)
+    }
+
+    /** Corrects the reps of a round already counted. */
+    fun correct(state: RoutineState, round: Int, reps: Int): RoutineState =
+        if (round !in state.pushUps) state else state.copy(pushUps = state.pushUps + (round to reps.coerceIn(0, 99)))
+
+    /** Past the middle of a stretch done one side at a time. */
+    fun onSecondSide(step: RoutineStep, elapsedMs: Long): Boolean =
+        step.phase == RoutinePhase.WORK && step.exercise.switchSides && step.durationMs != null && elapsedMs >= step.durationMs / 2
+}
+
+/** Push-ups grow by one rep at a time (§3.15). */
+object PushUps {
+    /** 3 + 3 to start. */
+    const val START_TOTAL = 6
+    const val MIN_TOTAL = 2
+    const val MAX_TOTAL = 40
+
+    fun split(total: Int): List<Int> = listOf((total + 1) / 2, total / 2)
+
+    /**
+     * Today's reps for the two rounds, from the [history] of the routines done, oldest first.
+     * Both rounds reached: one rep more in all (two if both were beaten). Missed: the same again;
+     * missed twice in a row: one less. Entries without both rounds don't count.
+     */
+    fun target(history: List<List<Int>>): List<Int> {
+        var total = START_TOTAL
+        var misses = 0
+        for (done in history.filter { it.size == RestRoutines.ROUNDS }) {
+            val target = split(total)
+            when {
+                done.zip(target).all { (d, t) -> d > t } -> { total += 2; misses = 0 }
+                done.zip(target).all { (d, t) -> d >= t } -> { total += 1; misses = 0 }
+                ++misses == 2 -> { total -= 1; misses = 0 }
+            }
+            total = total.coerceIn(MIN_TOTAL, MAX_TOTAL)
+        }
+        return split(total)
+    }
+
+    fun encode(reps: List<Int>): String = reps.joinToString(",")
+    fun decode(s: String): List<Int> = s.split(',').mapNotNull { it.trim().toIntOrNull() }
+}

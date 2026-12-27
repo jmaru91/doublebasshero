@@ -6,6 +6,7 @@ import com.doublebasshero.data.DbhDatabase
 import com.doublebasshero.data.ProfileEntity
 import com.doublebasshero.data.Repository
 import com.doublebasshero.notify.Channels
+import com.doublebasshero.session.RoutineController
 import com.doublebasshero.session.SessionController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ class DbhApp : Application() {
         repository.profileFlow.stateIn(scope, SharingStarted.Eagerly, null)
     }
     val controller by lazy { SessionController(this, repository, scope) { profile.value } }
+    val routine by lazy { RoutineController(this, repository, scope) { profile.value } }
 
     override fun onCreate() {
         super.onCreate()

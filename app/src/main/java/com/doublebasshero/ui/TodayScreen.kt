@@ -57,7 +57,7 @@ fun LocalDate.short(): String = "${month.getDisplayName(TextStyle.SHORT, Locale.
 /** How a day looks as a calendar tile. */
 data class TileLook(val text: String, val bg: Color, val fg: Color, val border: Color, val dashed: Boolean, val alpha: Float = 1f)
 
-fun tileLook(info: DayInfo, makeupPending: Boolean): TileLook {
+fun tileLook(info: DayInfo, makeupPending: Boolean, routineDone: Boolean = false): TileLook {
     val c = info.type.color()
     return when {
         !info.inProgram -> TileLook("", Color.Transparent, C.faint, C.line, false)
@@ -65,7 +65,8 @@ fun tileLook(info: DayInfo, makeupPending: Boolean): TileLook {
         info.state == DayState.UNAVAILABLE -> TileLook("—", C.restTile, C.dim, C.lineStrong, false)
         // A done deload day keeps its dashes, dark on the filled tile.
         info.session != null -> TileLook("${info.type.letter}", c, C.ink, if (info.deload) C.ink else c, info.deload)
-        info.type == DayType.REST -> TileLook("R", C.restTile, Color(0xFFC9C3B3), C.lineStrong, false)
+        // A rest day with its routine done: still a rest day, in green.
+        info.type == DayType.REST -> if (routineDone) TileLook("R", C.restTile, C.hybrid, C.hybrid, false) else TileLook("R", C.restTile, Color(0xFFC9C3B3), C.lineStrong, false)
         else -> TileLook("${info.type.letter}", Color.Transparent, c, c, info.deload || (info.state == DayState.MAKEUP && makeupPending))
     }
 }
@@ -152,6 +153,7 @@ fun TodayScreen(vm: AppViewModel) {
             }
 
             DayCard(vm, d, sel)
+            if (sel == d.today && d.calendar.day(d.today).offersRoutine) RoutineCard(vm, d)
         }
         battery?.let { w ->
             Modal({ vm.batteryWarning.value = null }) {
@@ -244,7 +246,7 @@ fun WeekStrip(d: AppData, selected: LocalDate?, onPick: (LocalDate) -> Unit) {
         (0..6).forEach { i ->
             val date = ws.plusDays(i.toLong())
             val info = d.calendar.day(date)
-            val look = tileLook(info, pending)
+            val look = tileLook(info, pending, d.routineOn(date) != null)
             Column(
                 Modifier.width(44.dp).clickable(role = Role.Button) { onPick(date) }.semantics { contentDescription = "${date.label()}, ${info.type.dayName()}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -322,7 +324,7 @@ private fun DayCard(vm: AppViewModel, d: AppData, sel: LocalDate) {
                 DayType.ENDURANCE -> "Non-stop 16ths. Little rest, fatigue on purpose."
                 DayType.BENCHMARK -> "Boss fight. Warm-up, then 4:00 of non-stop 16ths at ${d.level.benchmarkBpm} on each exercise: " +
                     d.level.exercises.joinToString(" · ") { it.title } + ". All clean to level up."
-                DayType.REST -> "No leg work at all. Recovery is part of training: the next cycle starts fresh."
+                DayType.REST -> "No drumming and no leg sets. Recovery is part of training: the next session starts fresh."
             },
         )
         val oneFoot = if (d.calendar.profile.oneFootOn(sel) && info.session == null) " One foot at a time: one foot plays, then the other; the last set of each exercise with both." else ""

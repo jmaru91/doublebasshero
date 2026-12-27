@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.doublebasshero.engine.BarKind
 import com.doublebasshero.engine.CapStages
 import com.doublebasshero.engine.DayType
+import com.doublebasshero.engine.Figures
 import com.doublebasshero.engine.Foot
 import com.doublebasshero.engine.FormRating
 import com.doublebasshero.engine.Levels
@@ -81,12 +82,14 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
     // Beat position straight from the audio clock, refreshed every frame.
     var pos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var sixteenth by remember { mutableStateOf<Long?>(null) }
+    var beats by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             withFrameNanos { }
             pos = c.metronome.position()
-            // Warm-up: the squat's beat and the Hand–Foot 16th, four per quarter click.
+            // Warm-up: the bodyweight figure and the Hand–Foot 16th, four per quarter click.
             sixteenth = c.metronome.sixteenthPosition()
+            beats = c.metronome.beatPosition()
         }
     }
     BackHandler { c.pauseForDialog(); confirmClose = true }
@@ -133,7 +136,7 @@ private fun Running(vm: AppViewModel, s: LiveSession) {
                     is Step.Rest -> RestView(vm, s, step)
                     is Step.SitDown -> SitDownView(vm, s)
                     is Step.WarmupRest -> WarmupRestView(vm, s)
-                    else -> PlayView(s, step, color, pos, sixteenth)
+                    else -> PlayView(s, step, color, pos, sixteenth, beats)
                 }
             }
 
@@ -190,7 +193,7 @@ private fun nextLabel(s: LiveSession): String {
 private fun StepHeader(s: LiveSession, step: Step) {
     val (label, title, sub) = when (step) {
         is Step.Warmup -> s.runner.plan.warmup[step.index].let { ex -> Triple((if (step.rewarm) "Re-warm-up " else "") + "${step.index + 1}/${s.runner.plan.warmup.size}", ex.title, ex.subtitle) }
-        is Step.SitDown -> Triple(if (step.rewarm) "Re-warm-up" else "", Warmup.sitDownTitle(s.runner.plan.floorWarmup), "Squats done.")
+        is Step.SitDown -> Triple(if (step.rewarm) "Re-warm-up" else "", Warmup.sitDownTitle(s.runner.plan.floorWarmup), "${s.runner.plan.warmup.last { it.kind == WarmupKind.BODYWEIGHT }.title} done.")
         is Step.WarmupRest -> Triple(if (step.rewarm) "Re-warm-up" else "", "Warm-up done", "Next: ${nextLabel(s)}")
         is Step.Work -> {
             val stage = s.runner.plan.capStageOf(step.exercise)
@@ -224,7 +227,7 @@ private fun StepHeader(s: LiveSession, step: Step) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, Int>?, sixteenth: Long?) {
+private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, Int>?, sixteenth: Long?, beats: Double?) {
     val r = s.runner
     val bpm = SessionRunner.bpm(r)
     Row(verticalAlignment = Alignment.Bottom) {
@@ -233,7 +236,7 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
         Column(Modifier.padding(bottom = 18.dp)) {
             Hud("BPM", 20.sp, C.muted)
             if (step is Step.Warmup) Text(
-                if (r.plan.warmup[step.index].kind == WarmupKind.SQUATS) "1 squat per bar" else "16ths: 4 notes per click",
+                r.plan.warmup[step.index].let { if (it.kind != WarmupKind.BODYWEIGHT) "16ths: 4 notes per click" else if (it.repsPerBar == 1) "1 rep per bar" else "1 rep per click" },
                 color = C.muted, fontSize = 12.sp,
             )
         }
@@ -265,7 +268,7 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
     if (step is Step.Warmup) {
         val ex = r.plan.warmup[step.index]
         val at = if (active) sixteenth else null
-        if (ex.kind == WarmupKind.SQUATS) SquatCue(r.plan.warmupBars(step.index), at, color)
+        if (ex.kind == WarmupKind.BODYWEIGHT) RepCue(ex, if (active) beats else null, color)
         else HandFootGrid(ex, r.plan.warmupBars(step.index), at)
     } else {
         val pattern = SessionRunner.pattern(r)
@@ -291,15 +294,18 @@ private fun PlayView(s: LiveSession, step: Step, color: Color, pos: Pair<Int, In
     }
 }
 
-/** Squats: one bar per rep, 2 clicks down and 2 up. [sixteenth] = position, null while counting in. */
+/** A bodyweight exercise: the figure and its cue follow the metronome. [beats] = position, null while counting in. */
 @Composable
-private fun SquatCue(reps: Int, sixteenth: Long?, color: Color) {
-    val beat = sixteenth?.let { it / 4 }
-    val rep = beat?.let { (it / 4).toInt() + 1 }?.coerceAtMost(reps)
-    val down = beat == null || beat % 4 < 2
+private fun RepCue(ex: WarmupExercise, beats: Double?, color: Color) {
+    val beatsPerRep = 4.0 / ex.repsPerBar
+    val reps = beats?.let { it / beatsPerRep }
+    val rep = reps?.let { it.toInt() + 1 }?.coerceAtMost(ex.reps)
+    // Lunges change leg: their figure's loop takes two reps, two poses each; the others' loop is one rep.
+    val repsPerLoop = if (ex.figure == Figures.LUNGE) 2 else 1
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label(if (rep == null) "$reps reps" else "Rep $rep of $reps")
-        Hud(if (beat == null) "Get ready" else if (down) "Down" else "Up", 56.sp, if (beat == null) C.dim else color, italic = true)
+        ex.figure?.let { FigureView(it, color, Modifier.fillMaxWidth(0.6f), phase = (reps ?: 0.0) / repsPerLoop) }
+        Label(if (rep == null) "${ex.reps} reps" else "Rep $rep of ${ex.reps}")
+        Hud(if (reps == null) "Get ready" else if (reps % 1.0 < 0.5) ex.cues.first else ex.cues.second, 48.sp, if (reps == null) C.dim else color, italic = true)
     }
 }
 

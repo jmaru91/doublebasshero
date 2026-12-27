@@ -44,6 +44,10 @@ One foot at a time (§3.13c): an option of no-pedals mode (database migration 7 
 
 Deload as full rest, and moved to another week (§3.12; database migration 8 → 9). Engine rules unit-tested; the migration over v8 data, Settings (toggle, move, limits, reset), Today, Edit this week, Calendar and the rollover after a moved rest week (with an edited database) verified on the emulator.
 
+Rotating warm-up openers (§3.6) and the rest-day routine (§3.15; database migration 9 → 10), with animated figures. Engine rules unit-tested. Not verified yet on a device: the migration over v9 data, the routine screen, its voice and chimes, the figures in time with the metronome.
+
+GitHub Actions: tests and debug build on every push, release APK on a `v*` tag.
+
 Not verified yet: audio and voice by ear, headset buttons, reminders firing at their real time, the week rollover on an actual Monday.
 
 ### Debug helper

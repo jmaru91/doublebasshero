@@ -9,7 +9,10 @@ import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.NotificationDay
 import com.doublebasshero.engine.NotificationPrefs
 import com.doublebasshero.engine.NotificationType
+import com.doublebasshero.engine.PushUps
 import com.doublebasshero.engine.Ramp
+import com.doublebasshero.engine.RestRoutine
+import com.doublebasshero.engine.RestRoutines
 import com.doublebasshero.engine.Profile
 import com.doublebasshero.engine.Recommendation
 import com.doublebasshero.engine.RunnerState
@@ -106,8 +109,19 @@ data class AppData(
     val inProgress: SessionEntity?,
     val override: WeekOverrideEntity?,
     val levelEvents: List<LevelEventEntity>,
+    /** Rest-day routines done (§3.15), oldest first. */
+    val restRoutines: List<RestRoutineEntity>,
 ) {
     val level get() = calendar.level
+
+    fun routineOn(date: LocalDate): RestRoutineEntity? = restRoutines.firstOrNull { it.date == date.epoch() }
+
+    fun routineOf(done: RestRoutineEntity): RestRoutine = RestRoutine.entries.firstOrNull { it.name == done.routine } ?: RestRoutine.A
+
+    val nextRoutine: RestRoutine get() = RestRoutines.next(restRoutines.size)
+
+    /** Push-ups per round for the next routine. */
+    val pushUpTarget: List<Int> get() = PushUps.target(restRoutines.map { PushUps.decode(it.pushUps) })
 
     /** Recommendations for the ended week waiting for review, or null. */
     val review: Pair<LocalDate, List<Recommendation>>? by lazy {
@@ -138,10 +152,10 @@ class Repository(private val dao: TrainingDao) {
             dao.sessions(),
             dao.startBpms(),
             dao.override(today.weekStart().epoch()),
-            combine(dao.inProgress(), dao.levelEvents()) { a, b -> a to b },
-        ) { profile, sessions, starts, override, (inProgress, events) ->
+            combine(dao.inProgress(), dao.levelEvents(), dao.restRoutines()) { a, b, c -> Triple(a, b, c) },
+        ) { profile, sessions, starts, override, (inProgress, events, routines) ->
             if (profile == null || !profile.onboarded) return@combine null
-            buildData(today, profile, sessions, starts, override, inProgress, events)
+            buildData(today, profile, sessions, starts, override, inProgress, events, routines)
         }
     }
 
@@ -155,6 +169,7 @@ class Repository(private val dao: TrainingDao) {
         override: WeekOverrideEntity?,
         inProgress: SessionEntity?,
         events: List<LevelEventEntity>,
+        routines: List<RestRoutineEntity>,
     ): AppData {
         val ov = override?.let {
             WeekOverrides(
@@ -168,7 +183,7 @@ class Repository(private val dao: TrainingDao) {
         val calendar = TrainingCalendar(today, profile.toProfile(), sessions.map { it.toSaved() }, ov)
         val startMap = starts.associate { StartKey(Exercise.valueOf(it.exercise), DayType.valueOf(it.dayType)) to it.bpm }
         val stageMap = starts.associate { StartKey(Exercise.valueOf(it.exercise), DayType.valueOf(it.dayType)) to it.capStage }
-        return AppData(today, profile, calendar, startMap, stageMap, sessions, inProgress, override, events)
+        return AppData(today, profile, calendar, startMap, stageMap, sessions, inProgress, override, events, routines)
     }
 
     suspend fun snapshot(): AppData? {
@@ -177,7 +192,7 @@ class Repository(private val dao: TrainingDao) {
         val today = LocalDate.now()
         return buildData(
             today, profile, dao.sessionsNow(), dao.startBpmsNow(),
-            dao.overrideNow(today.weekStart().epoch()), dao.inProgressNow(), emptyList(),
+            dao.overrideNow(today.weekStart().epoch()), dao.inProgressNow(), emptyList(), dao.restRoutinesNow(),
         )
     }
 
@@ -274,6 +289,11 @@ class Repository(private val dao: TrainingDao) {
     suspend fun inProgressNow(): SessionEntity? = dao.inProgressNow()
 
     suspend fun setNotice(text: String) = updateProfile { it.copy(notice = text) }
+
+    // ---------- rest-day routine (§3.15) ----------
+
+    suspend fun saveRestRoutine(date: LocalDate, routine: RestRoutine, pushUps: List<Int>) =
+        dao.saveRestRoutine(RestRoutineEntity(date.epoch(), routine.name, PushUps.encode(pushUps)))
 
     // ---------- this week ----------
 
@@ -392,6 +412,8 @@ class Repository(private val dao: TrainingDao) {
             cycleStarts = cycleStarts,
             deloadRest = info.restWeek,
             hardWeeks = data.calendar.profile.cycle.hardWeeks(date),
+            routineMinutes = if (info.offersRoutine) RestRoutines.minutes(data.nextRoutine) else null,
+            routineDone = data.routineOn(date) != null,
         )
     }
 }

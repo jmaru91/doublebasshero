@@ -94,7 +94,7 @@ fun CalendarScreen(vm: AppViewModel) {
                             Box(Modifier.weight(1f).height(52.dp))
                         } else {
                             val info = d.calendar.day(date)
-                            val look = tileLook(info, pending)
+                            val look = tileLook(info, pending, d.routineOn(date) != null)
                             val ring = when { date == sel -> 3.dp; date == d.today -> 1.5.dp; else -> 0.dp }
                             Column(
                                 Modifier.weight(1f).height(52.dp).alpha(look.alpha)
@@ -151,6 +151,10 @@ fun CalendarScreen(vm: AppViewModel) {
                 d.session(sel)?.let { p ->
                     Body("${p.exercises.size} exercises · ${p.exercises.sumOf { it.sets }} sets · ~${(SessionBuilder.estimatedDurationSec(p) + 30) / 60} min")
                 }
+            }
+            d.routineOn(sel)?.let { done ->
+                val reps = com.doublebasshero.engine.PushUps.decode(done.pushUps)
+                Body("${d.routineOf(done).title} done" + if (reps.isEmpty()) "." else " · push-ups ${reps.joinToString(" + ")}.", color = C.hybrid, size = 13.sp)
             }
             info.session?.let { SessionRows(it) }
         }
@@ -428,7 +432,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 NotificationType.BENCHMARK_UNLOCKED to ("Benchmark unlocked" to "When every exercise hits the cap"),
                 NotificationType.BENCHMARK_DAY to ("Benchmark day" to "Morning of the benchmark"),
                 NotificationType.CYCLE to ("Deload / new cycle" to "Start of the deload week and of a new cycle"),
-                NotificationType.REST_DAY to ("Rest day" to "Rest days"),
+                NotificationType.REST_DAY to ("Rest day" to "Reminds you of the full-body routine"),
             )
             rows.forEach { (t, labels) -> ToggleRow(labels.first, labels.second, t in prefs.enabled) { toggle(t, it) } }
         }

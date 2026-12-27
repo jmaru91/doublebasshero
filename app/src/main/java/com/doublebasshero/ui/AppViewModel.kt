@@ -45,6 +45,7 @@ sealed interface Screen {
     data object Review : Screen
     data object EditWeek : Screen
     data object Player : Screen
+    data object Routine : Screen
     data class LevelUp(val from: Int, val to: Int) : Screen
 }
 
@@ -71,6 +72,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val ctx = application
     private val repo = ctx.app.repository
     val controller = ctx.app.controller
+    val routine = ctx.app.routine
 
     val data: StateFlow<AppData?> = repo.data.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val profile = ctx.app.profile
@@ -258,6 +260,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Reminders.reschedule(ctx)
     }
 
+    // ---------- rest-day routine (§3.15) ----------
+
+    fun startRoutine() {
+        val d = data.value ?: return
+        if (live.value != null || !d.calendar.day(d.today).offersRoutine || d.routineOn(d.today) != null) return
+        routine.start(d.nextRoutine, d.pushUpTarget, d.today)
+    }
+
+    /** [count]: stopped early, but it counts as done. A finished routine is already saved. */
+    fun leaveRoutine(count: Boolean) {
+        routine.leave(count)
+        screen.value = Screen.Today
+        Reminders.cancelPosted(ctx)
+        Reminders.reschedule(ctx)
+    }
+
     // ---------- onboarding / retest ----------
 
     fun updateOnboarding(f: (OnboardingState) -> OnboardingState) {
@@ -334,7 +352,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun handleIntent(intent: Intent?) {
         when (intent?.action) {
-            Reminders.ACTION_START -> if (controller.state.value == null) startDay(LocalDate.now())
+            Reminders.ACTION_START -> if (controller.state.value == null && routine.state.value == null) startDay(LocalDate.now())
             Reminders.ACTION_REVIEW -> screen.value = Screen.Review
         }
     }

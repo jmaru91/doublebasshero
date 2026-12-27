@@ -20,7 +20,7 @@ jobs:
           java-version: 17
           cache: gradle
       - name: Tests
-        run: ./gradlew :engine:test --console=plain
+        run: ./gradlew :engine:test :app:testDebugUnitTest --console=plain
       - name: Debug build
         run: ./gradlew :app:assembleDebug --console=plain
       # Room writes the schema of a new database version during the build: it has to be committed.

@@ -302,6 +302,10 @@ private val guideSections = listOf(
         Body("No proper seat either? Turn on \"One foot at a time\" under it: each foot plays half of every set in 8ths, at the same BPM, while the other stays planted; on Speed days they take turns burst by burst. The voice tells you when to change. The last set of each exercise is for both feet. No ramp, and these sessions don't change your start BPMs.", size = 13.sp)
         Example("Level 4 without pedals: Floor Hip 4 sets, Floor Heel-Up 4, Floor Heel-Down 4.")
     },
+    Section("Backup", C.hybrid) {
+        Body("Settings → Backup saves your level, BPMs, history and settings in one file. Export it now and then and keep it off the phone. On a new phone, choose Restore a backup on the first screen.")
+        Body("Import replaces everything in the app, after asking. The file is checked first: a damaged one changes nothing. A session in progress is not saved.", size = 13.sp)
+    },
     Section("Interrupted sessions", C.speed) {
         Body("Every finished set is saved right away. If the phone dies or the app is closed, you lose at most the set you were playing.")
         Table {

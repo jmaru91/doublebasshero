@@ -698,7 +698,7 @@ The whole session must work with the screen off and the phone on the floor or a 
 - Session: voice prompts.
 - Training: prioritize weak spots, full rest in deload weeks, next deload week (earlier / later / reset, §3.12), no-pedals mode (with optional return date, and one foot at a time).
 - Weakness balancing on/off.
-- Data export/import (backup).
+- Backup: export everything (all but a session in progress) to one JSON file, and import it, here or on the first onboarding screen. Import checks the whole file, shows what is in it, asks, then replaces everything in one go. Files from a newer app version are refused.
 
 ### 6.11 Guide
 

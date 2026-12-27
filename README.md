@@ -21,6 +21,7 @@ The training method follows the Art of Double Bass routine: three pillars (form,
   - quarter-note metronome, sample-accurate, with the beat-1 accent telling you the bar type;
   - voice prompts and end-of-rest cues;
   - lock-screen controls and headphone-button support.
+- **Backup**: export everything to one file from Settings, and restore it there or on a new phone's first screen.
 - **Crash-safe**: the session is saved after every step. If the phone dies mid-set, you can resume.
 - **Reminders**: a reminder time per weekday, an evening missed-session check, week review, benchmark and deload notices.
 
@@ -34,6 +35,7 @@ The training method follows the Art of Double Bass routine: three pillars (form,
 
 ```bash
 ./gradlew :engine:test          # training-rule unit tests (plain JVM, fast)
+./gradlew :app:testDebugUnitTest # database upgrade and backup tests (Robolectric)
 ./gradlew :app:assembleDebug    # debug APK
 ./gradlew :app:assembleRelease  # release APK (signed with the debug key)
 adb install -r app/build/outputs/apk/release/app-release.apk

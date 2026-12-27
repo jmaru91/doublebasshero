@@ -3,11 +3,15 @@ package com.doublebasshero.ui
 import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.BatteryManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.doublebasshero.app
 import com.doublebasshero.data.AppData
+import com.doublebasshero.data.Backup
+import com.doublebasshero.data.BackupException
+import com.doublebasshero.data.Backups
 import com.doublebasshero.data.SessionStatus
 import com.doublebasshero.data.decodeRunner
 import com.doublebasshero.data.epoch
@@ -23,11 +27,13 @@ import com.doublebasshero.engine.StartKey
 import com.doublebasshero.engine.WeekPlanner
 import com.doublebasshero.engine.weekStart
 import com.doublebasshero.notify.Reminders
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -114,6 +120,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun go(s: Screen) {
         flash.value = ""
+        backupMessage.value = ""
         screen.value = s
     }
 
@@ -348,6 +355,67 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(f: (com.doublebasshero.data.ProfileEntity) -> com.doublebasshero.data.ProfileEntity) = viewModelScope.launch {
         repo.updateProfile(f)
         Reminders.reschedule(ctx)
+    }
+
+    // ---------- backup ----------
+
+    /** What the last export or import did, shown next to the buttons. */
+    val backupMessage = MutableStateFlow("")
+
+    /** A file read and checked, waiting for the confirmation. */
+    val pendingBackup = MutableStateFlow<Backup?>(null)
+
+    fun exportBackup(uri: Uri) = viewModelScope.launch {
+        backupMessage.value = try {
+            val b = repo.createBackup()
+            withContext(Dispatchers.IO) {
+                // "wt": an older, longer file with the same name must not leave its tail behind.
+                val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: throw BackupException("The file can't be written.")
+                out.use { it.write(Backups.encode(b).toByteArray()) }
+            }
+            "Saved: ${b.sessions.size} session${if (b.sessions.size == 1) "" else "s"}, True BPM ${b.profile.trueBpm}."
+        } catch (e: BackupException) {
+            e.message.orEmpty()
+        } catch (e: java.io.IOException) {
+            "The backup wasn't saved. Try another folder."
+        } catch (e: SecurityException) {
+            "The backup wasn't saved. Try another folder."
+        }
+    }
+
+    fun readBackup(uri: Uri) = viewModelScope.launch {
+        backupMessage.value = ""
+        try {
+            pendingBackup.value = withContext(Dispatchers.IO) {
+                val input = ctx.contentResolver.openInputStream(uri) ?: throw BackupException("The file can't be read.")
+                Backups.decode(input.use { it.readBytes() }.decodeToString())
+            }
+        } catch (e: BackupException) {
+            backupMessage.value = e.message.orEmpty()
+        } catch (e: java.io.IOException) {
+            backupMessage.value = "The file can't be read."
+        } catch (e: SecurityException) {
+            backupMessage.value = "The file can't be read."
+        }
+    }
+
+    fun restoreBackup() {
+        val b = pendingBackup.value ?: return
+        pendingBackup.value = null
+        // Never under a running session: it would write into the restored history.
+        if (live.value != null || routine.state.value != null) return
+        viewModelScope.launch {
+            repo.restore(b)
+            interrupted.value = null
+            reviewPicks.value = emptyMap()
+            onboarding.value = OnboardingState()
+            selectedDay.value = LocalDate.now()
+            calendarDay.value = LocalDate.now()
+            backupMessage.value = "Backup of ${b.date.label()} restored."
+            screen.value = Screen.Today
+            Reminders.cancelPosted(ctx)
+            Reminders.reschedule(ctx)
+        }
     }
 
     fun handleIntent(intent: Intent?) {

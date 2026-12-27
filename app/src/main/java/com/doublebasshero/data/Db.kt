@@ -11,12 +11,15 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 /** Single-row user profile and settings. */
+@Serializable
 @Entity(tableName = "profile")
 data class ProfileEntity(
     @PrimaryKey val id: Int = 0,
@@ -67,6 +70,7 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "") val restWeeks: String = "",
 )
 
+@Serializable
 @Entity(tableName = "start_bpm", primaryKeys = ["exercise", "dayType"])
 data class StartBpmEntity(
     val exercise: String,
@@ -82,6 +86,7 @@ object SessionStatus {
     const val PARTIAL = "PARTIAL"
 }
 
+@Serializable
 @Entity(tableName = "session")
 data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -106,6 +111,7 @@ data class SessionEntity(
     @ColumnInfo(defaultValue = "0") val oneFoot: Boolean = false,
 )
 
+@Serializable
 @Entity(tableName = "week_override")
 data class WeekOverrideEntity(
     @PrimaryKey val weekStart: Long,
@@ -118,6 +124,7 @@ data class WeekOverrideEntity(
     @ColumnInfo(defaultValue = "") val makeupDays: String = "",
 )
 
+@Serializable
 @Entity(tableName = "level_event")
 data class LevelEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -128,6 +135,7 @@ data class LevelEventEntity(
 )
 
 /** A rest-day routine done (§3.15): one per day. */
+@Serializable
 @Entity(tableName = "rest_routine")
 data class RestRoutineEntity(
     /** Epoch day. */
@@ -204,17 +212,55 @@ interface TrainingDao {
 
     @Upsert
     suspend fun saveRestRoutine(r: RestRoutineEntity)
+
+    // ---------- backup ----------
+
+    @Query("SELECT * FROM week_override ORDER BY weekStart")
+    suspend fun overridesNow(): List<WeekOverrideEntity>
+
+    @Query("SELECT * FROM level_event ORDER BY date")
+    suspend fun levelEventsNow(): List<LevelEventEntity>
+
+    @Query("DELETE FROM session")
+    suspend fun clearSessions()
+
+    @Query("DELETE FROM week_override")
+    suspend fun clearOverrides()
+
+    @Query("DELETE FROM level_event")
+    suspend fun clearLevelEvents()
+
+    @Query("DELETE FROM rest_routine")
+    suspend fun clearRestRoutines()
+
+    /** Replaces everything with [b], all or nothing. */
+    @Transaction
+    suspend fun restore(b: Backup) {
+        clearStartBpms()
+        clearSessions()
+        clearOverrides()
+        clearLevelEvents()
+        clearRestRoutines()
+        saveProfile(b.profile)
+        saveStartBpms(b.startBpms)
+        b.sessions.forEach { saveSession(it) }
+        b.overrides.forEach { saveOverride(it) }
+        b.levelEvents.forEach { addLevelEvent(it) }
+        b.restRoutines.forEach { saveRestRoutine(it) }
+    }
 }
 
 @Database(
     entities = [ProfileEntity::class, StartBpmEntity::class, SessionEntity::class, WeekOverrideEntity::class, LevelEventEntity::class, RestRoutineEntity::class],
-    version = 10,
+    version = DbhDatabase.VERSION,
     exportSchema = true,
 )
 abstract class DbhDatabase : RoomDatabase() {
     abstract fun dao(): TrainingDao
 
     companion object {
+        const val VERSION = 10
+
         /** v2: no-pedals mode. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {

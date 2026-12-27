@@ -56,7 +56,7 @@ fun encodeComebacks(results: Map<Exercise, Boolean>): String = results.entries.j
 fun LocalDate.epoch(): Long = toEpochDay()
 fun day(epoch: Long): LocalDate = LocalDate.ofEpochDay(epoch)
 
-private fun csvDays(s: String): Set<LocalDate> = s.split(',').filter { it.isNotBlank() }.map { day(it.toLong()) }.toSet()
+internal fun csvDays(s: String): Set<LocalDate> = s.split(',').filter { it.isNotBlank() }.map { day(it.toLong()) }.toSet()
 private fun Set<LocalDate>.csv(): String = joinToString(",") { it.epoch().toString() }
 
 fun ProfileEntity.toProfile() = Profile(
@@ -294,6 +294,16 @@ class Repository(private val dao: TrainingDao) {
 
     suspend fun saveRestRoutine(date: LocalDate, routine: RestRoutine, pushUps: List<Int>) =
         dao.saveRestRoutine(RestRoutineEntity(date.epoch(), routine.name, PushUps.encode(pushUps)))
+
+    // ---------- backup ----------
+
+    suspend fun createBackup(): Backup = Backups.create(dao, LocalDate.now())
+
+    /** Replaces everything, then catches up with the weeks that passed since the backup. */
+    suspend fun restore(b: Backup) {
+        dao.restore(b)
+        rollover()
+    }
 
     // ---------- this week ----------
 

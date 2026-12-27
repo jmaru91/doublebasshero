@@ -478,6 +478,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
         }
+        Label("Backup")
+        BackupCard(vm)
         Body("Your usual days off: ${WD_FULL[p.restDay1]} and ${WD_FULL[p.restDay2]}. To change a single week, use \"Edit this week\" on Today.", color = C.muted, size = 13.sp)
     }
 }

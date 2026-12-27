@@ -75,6 +75,9 @@ private fun Pillars(vm: AppViewModel) {
     }
     Hud("Form is king and decides always.", 26.sp, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
     PrimaryButton("Next", { vm.updateOnboarding { it.copy(step = 1) } })
+    val message by vm.backupMessage.collectAsState()
+    RestoreButton(vm, "Restore a backup", Modifier.fillMaxWidth())
+    if (message.isNotEmpty()) Body(message, color = C.bad)
 }
 
 @Composable

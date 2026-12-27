@@ -126,6 +126,7 @@ fun App(vm: AppViewModel, requestNotifications: () -> Unit) {
                 }
             }
         }
+        RestoreDialog(vm)
     }
 }
 

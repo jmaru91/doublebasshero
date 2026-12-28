@@ -131,7 +131,7 @@ data class AppData(
     /** How the full-body routine is offered on [date] (§3.15). [justFinished]: its session is over but maybe not stored yet. */
     fun routineOffer(date: LocalDate, justFinished: Boolean = false): RoutineOffer {
         val info = calendar.day(date)
-        val done = justFinished || info.session?.let { !it.partial && it.dayType != DayType.BENCHMARK } == true
+        val done = justFinished || info.session?.result?.let { !it.partial && it.dayType != DayType.BENCHMARK } == true
         return RoutineRules(profile.routineRestDays, profile.routineAfterWorkouts)
             .offer(info.offersRoutine, done, routineOn(date) != null, routineOn(date.minusDays(1)) != null)
     }

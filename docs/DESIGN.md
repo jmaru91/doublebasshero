@@ -428,6 +428,7 @@ A rest day has **no leg workouts; everything else is free** (songs, hands, nothi
 | Glutes | Glute bridge | Glute bridge |
 
 - **Two rounds**, 30 s of work and 15 s of rest, then four **stretches** once: quads, hip flexors, calves, hamstrings, 30 s per side.
+- **Guided reps:** superman, glute bridge, bird dog and dead bug have a set pace. A high note and the voice call the contraction (Lift, Up, Reach, Lower), a low note and the voice the way back; the figure moves with them and the screen counts the reps. With voice prompts off, only the notes. Push-ups are at your own pace; the plank and the stretches are held.
 - **A and B take turns**, by how many routines were done.
 - **Push-ups** have no timer: **Done** counts the target, and the number can be corrected during the rest and at the end. The target starts at **3 + 3**. Both rounds reached: one rep more in all (4 + 3, then 4 + 4), two if both were beaten. Missed: the same again; missed twice in a row: one less. A skipped round leaves the target as it is.
 - **When it is offered**, with a switch for each in Settings (both on):

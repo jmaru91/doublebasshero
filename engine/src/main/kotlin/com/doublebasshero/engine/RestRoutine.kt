@@ -1,5 +1,51 @@
 package com.doublebasshero.engine
 
+/** One move of a rep, [atMs] into the loop: [cue] is said and shown. [effort]: the contraction, false = the way back. */
+data class CadenceBeat(val atMs: Long, val cue: String, val effort: Boolean)
+
+/**
+ * The guided pace of an exercise (§3.15): its [beats] repeat every [loopMs], after a short lead-in.
+ * There is one beat per pose of the figure, which moves from pose to pose with them.
+ */
+data class Cadence(val loopMs: Long, val beats: List<CadenceBeat>) {
+    private val repsPerLoop = beats.count { it.effort }
+
+    /** Beats started by [elapsedMs] of the exercise; 0 during the lead-in. */
+    fun beatsBy(elapsedMs: Long): Int {
+        val t = elapsedMs - LEAD_MS
+        if (t < 0) return 0
+        return (t / loopMs).toInt() * beats.size + beats.count { it.atMs <= t % loopMs }
+    }
+
+    /** The beat going on at [elapsedMs], or null during the lead-in. */
+    fun beatAt(elapsedMs: Long): CadenceBeat? = beatsBy(elapsedMs).takeIf { it > 0 }?.let { beats[(it - 1) % beats.size] }
+
+    /** 1-based rep at [elapsedMs]; 0 during the lead-in. */
+    fun repAt(elapsedMs: Long): Int {
+        val n = beatsBy(elapsedMs)
+        return n / beats.size * repsPerLoop + beats.take(n % beats.size).count { it.effort }
+    }
+
+    fun reps(durationMs: Long): Int = ((durationMs - LEAD_MS) / loopMs).toInt() * repsPerLoop
+
+    /** Where the figure is in its loop: it moves for a second at each beat, then holds. */
+    fun phase(elapsedMs: Long): Double {
+        val t = elapsedMs - LEAD_MS
+        if (t < 0) return 0.0
+        val inLoop = t % loopMs
+        val i = beats.indexOfLast { it.atMs <= inLoop }
+        val gap = (beats.getOrNull(i + 1)?.atMs ?: loopMs) - beats[i].atMs
+        val moved = (inLoop - beats[i].atMs).toDouble() / minOf(MOVE_MS, gap)
+        return (i + moved.coerceAtMost(1.0)) / beats.size
+    }
+
+    companion object {
+        /** Time to hear the exercise's name and get in position. */
+        const val LEAD_MS = 2000L
+        private const val MOVE_MS = 1000L
+    }
+}
+
 /** One exercise of the rest-day routine (§3.15): bodyweight, on the floor. */
 data class RoutineExercise(
     val title: String,
@@ -8,6 +54,8 @@ data class RoutineExercise(
     val figure: Figure,
     /** One side for the first half, the other side for the second. */
     val switchSides: Boolean = false,
+    /** When to contract and release; null = held still, or at your own pace. */
+    val cadence: Cadence? = null,
 )
 
 /**
@@ -19,7 +67,7 @@ enum class RestRoutine(val title: String, val strength: List<RoutineExercise>) {
         "Routine A",
         listOf(
             RestRoutines.PUSH_UPS,
-            RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold 2 seconds, lower. Easier: chest and arms only.", Figures.SUPERMAN),
+            RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold 2 seconds, lower. Easier: chest and arms only.", Figures.SUPERMAN, cadence = RestRoutines.SUPERMAN_PACE),
             RoutineExercise("Plank", "On your forearms, body in one line. Easier: knees down.", Figures.PLANK),
             RestRoutines.GLUTE_BRIDGE,
         ),
@@ -28,8 +76,8 @@ enum class RestRoutine(val title: String, val strength: List<RoutineExercise>) {
         "Routine B",
         listOf(
             RestRoutines.PUSH_UPS,
-            RoutineExercise("Bird dog", "On all fours: reach the opposite arm and leg, hold 2 seconds, change.", Figures.BIRD_DOG),
-            RoutineExercise("Dead bug", "On your back: lower the opposite arm and leg, lower back on the floor.", Figures.DEAD_BUG),
+            RoutineExercise("Bird dog", "On all fours: reach the opposite arm and leg, hold, come back, change.", Figures.BIRD_DOG, cadence = RestRoutines.sides("Reach")),
+            RoutineExercise("Dead bug", "On your back: lower the opposite arm and leg, lower back on the floor.", Figures.DEAD_BUG, cadence = RestRoutines.sides("Lower")),
             RestRoutines.GLUTE_BRIDGE,
         ),
     );
@@ -80,8 +128,18 @@ object RestRoutines {
     /** What a round of push-ups counts for in the estimate. */
     const val PUSH_UPS_SEC = 20
 
+    /** Every loop fits a whole number of times in [WORK_SEC] after the lead-in. */
+    val SUPERMAN_PACE = Cadence(5600, listOf(CadenceBeat(0, "Lift", true), CadenceBeat(3200, "Lower", false)))
+    private val BRIDGE_PACE = Cadence(4000, listOf(CadenceBeat(0, "Up", true), CadenceBeat(2000, "Down", false)))
+
+    /** One arm and the opposite leg, then the other two: a rep each. */
+    fun sides(cue: String) = Cadence(
+        7000,
+        listOf(CadenceBeat(0, cue, true), CadenceBeat(2500, "Back", false), CadenceBeat(3500, cue, true), CadenceBeat(6000, "Back", false)),
+    )
+
     val PUSH_UPS = RoutineExercise("Push-ups", "Body in one line, chest toward the floor. Stop before your form breaks.", Figures.PUSH_UP)
-    val GLUTE_BRIDGE = RoutineExercise("Glute bridge", "On your back, feet flat: lift the hips, squeeze, lower slowly.", Figures.GLUTE_BRIDGE)
+    val GLUTE_BRIDGE = RoutineExercise("Glute bridge", "On your back, feet flat: lift the hips, squeeze, lower slowly.", Figures.GLUTE_BRIDGE, cadence = BRIDGE_PACE)
 
     val STRETCHES = listOf(
         RoutineExercise("Quad stretch", "Standing, a hand on the wall: hold one foot behind you, knees close.", Figures.QUAD_STRETCH, switchSides = true),

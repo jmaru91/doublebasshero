@@ -28,6 +28,8 @@ class Metronome {
     private val accentLow = tone(1250.0, 0.07, 1.0)
     private val beat = tone(1000.0, 0.06, 0.8)
     private val countIn = tone(800.0, 0.06, 0.75)
+    private val effort = tone(1175.0, 0.16, 0.5)
+    private val release = tone(784.0, 0.16, 0.5)
     private val chime = concat(tone(880.0, 0.12, 0.6), tone(1320.0, 0.18, 0.6))
 
     /** Frames written so far; the beat grid is expressed in these frames. */
@@ -105,6 +107,9 @@ class Metronome {
     }
 
     fun chime() = enqueue(chime)
+
+    /** Pace of a guided exercise: a high note to contract, a low one to release. */
+    fun cue(contract: Boolean) = enqueue(if (contract) effort else release)
 
     private fun enqueue(s: FloatArray) {
         if (muted) return

@@ -131,6 +131,7 @@ private fun RoutineRunning(vm: AppViewModel, s: LiveRoutine) {
     val work = step.phase == RoutinePhase.WORK
     val color = if (work) C.hybrid else C.muted
     val second = RestRoutines.onSecondSide(step, s.elapsedMs)
+    val cadence = step.exercise.cadence.takeIf { work }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(4.dp).background(color))
@@ -152,12 +153,17 @@ private fun RoutineRunning(vm: AppViewModel, s: LiveRoutine) {
             ) {
                 Label(when (step.phase) { RoutinePhase.READY -> "Get ready"; RoutinePhase.REST -> "Rest · next"; RoutinePhase.WORK -> "Now" })
                 Hud(step.exercise.title, 34.sp, align = TextAlign.Center)
-                FigureView(step.exercise.figure, if (work) C.hybrid else C.faint, Modifier.fillMaxWidth(0.85f), far = if (work) C.dim else C.lineStrong)
+                FigureView(step.exercise.figure, if (work) C.hybrid else C.faint, Modifier.fillMaxWidth(0.85f), phase = cadence?.phase(s.elapsedMs), far = if (work) C.dim else C.lineStrong)
                 Body(step.exercise.how, color = C.muted, align = TextAlign.Center)
                 when {
                     r.isPushUps -> Hud("${r.target[step.round - 1]} reps", 56.sp, color)
                     s.paused -> Hud("Paused", 56.sp, C.muted)
                     else -> Hud("${s.secondsLeft}", 72.sp, color)
+                }
+                if (cadence != null) {
+                    val beat = cadence.beatAt(s.elapsedMs)
+                    Hud(beat?.cue ?: "Get in position", 34.sp, if (beat?.effort == true) C.hybrid else C.muted, italic = true)
+                    Label("Rep ${cadence.repAt(s.elapsedMs)} of ${cadence.reps(step.durationMs ?: 0)}")
                 }
                 if (work && step.exercise.switchSides) Hud(if (second) "Second side" else "First side", 24.sp, if (second) C.left else C.speed)
                 r.justCounted?.let { RepsRow("Push-ups done", r.pushUps.getValue(it)) { n -> c.correct(it, n) } }

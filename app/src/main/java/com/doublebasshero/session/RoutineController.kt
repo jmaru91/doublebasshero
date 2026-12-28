@@ -57,7 +57,8 @@ class RoutineController(
         ticker = scope.launch {
             while (isActive) {
                 tick()
-                delay(100)
+                // Also moves the figure of the guided exercises.
+                delay(33)
             }
         }
     }
@@ -98,6 +99,13 @@ class RoutineController(
         if (RestRoutines.onSecondSide(step, elapsed) && !RestRoutines.onSecondSide(step, s.elapsedMs)) {
             audio.chime()
             say("Switch sides.")
+        }
+        val cadence = step.exercise.cadence
+        if (step.phase == RoutinePhase.WORK && cadence != null && cadence.beatsBy(elapsed) > cadence.beatsBy(s.elapsedMs)) {
+            cadence.beatAt(elapsed)?.let {
+                audio.cue(it.effort)
+                say(it.cue)
+            }
         }
         _state.value = s.copy(elapsedMs = elapsed)
     }

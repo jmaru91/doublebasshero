@@ -65,7 +65,7 @@ class RestRoutineTest {
 
     @Test fun `guided reps fill the exercise and move the figure`() {
         val guided = RestRoutine.entries.flatMap { it.strength }.distinct().filter { it.cadence != null }
-        assertEquals(mapOf("Superman" to 5, "Glute bridge" to 7, "Bird dog" to 8, "Dead bug" to 8), guided.associate { it.title to it.cadence!!.reps(30_000) })
+        assertEquals(mapOf("Superman" to 7, "Glute bridge" to 7, "Bird dog" to 8, "Dead bug" to 8), guided.associate { it.title to it.cadence!!.reps(30_000) })
         guided.forEach { ex ->
             val c = ex.cadence!!
             assertEquals(0, (30_000 - Cadence.LEAD_MS) % c.loopMs, "no rep is cut off")
@@ -80,8 +80,8 @@ class RestRoutineTest {
         }
         val c = RestRoutines.SUPERMAN_PACE
         assertNull(c.beatAt(1_999))
-        assertEquals(listOf(0, 1, 2, 3), listOf(1_999L, 2_000L, 5_200L, 7_600L).map { c.beatsBy(it) })
-        assertEquals(listOf(0, 1, 1, 2), listOf(1_999L, 2_000L, 5_200L, 7_600L).map { c.repAt(it) })
+        assertEquals(listOf(0, 1, 2, 3), listOf(1_999L, 2_000L, 4_400L, 6_000L).map { c.beatsBy(it) })
+        assertEquals(listOf(0, 1, 1, 2), listOf(1_999L, 2_000L, 4_400L, 6_000L).map { c.repAt(it) })
     }
 
     @Test fun `a day without push-ups`() {

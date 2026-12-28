@@ -67,7 +67,7 @@ enum class RestRoutine(val title: String, val strength: List<RoutineExercise>) {
         "Routine A",
         listOf(
             RestRoutines.PUSH_UPS,
-            RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold 2 seconds, lower. Easier: chest and arms only.", Figures.SUPERMAN, cadence = RestRoutines.SUPERMAN_PACE),
+            RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold, lower. Easier: chest and arms only.", Figures.SUPERMAN, cadence = RestRoutines.SUPERMAN_PACE),
             RoutineExercise("Plank", "On your forearms, body in one line. Easier: knees down.", Figures.PLANK),
             RestRoutines.GLUTE_BRIDGE,
         ),
@@ -129,7 +129,7 @@ object RestRoutines {
     const val PUSH_UPS_SEC = 20
 
     /** Every loop fits a whole number of times in [WORK_SEC] after the lead-in. */
-    val SUPERMAN_PACE = Cadence(5600, listOf(CadenceBeat(0, "Lift", true), CadenceBeat(3200, "Lower", false)))
+    val SUPERMAN_PACE = Cadence(4000, listOf(CadenceBeat(0, "Lift", true), CadenceBeat(2400, "Lower", false)))
     private val BRIDGE_PACE = Cadence(4000, listOf(CadenceBeat(0, "Up", true), CadenceBeat(2000, "Down", false)))
 
     /** One arm and the opposite leg, then the other two: a rep each. */

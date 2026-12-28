@@ -481,6 +481,7 @@ private fun Summary(vm: AppViewModel, s: LiveSession) {
             val minutes = (System.currentTimeMillis() - s.startedAt) / 60000
             Body("$minutes min · ${r.setsDone}${if (partial) " of ${r.setsTotal}" else ""} sets · LV ${r.plan.level}", color = C.muted)
         }
+        if (!partial && !s.placement) RoutinePrompt(vm, s.date)
         Body(
             if (r.plan.deload) "Deload sessions aren't rated: they're for recovery, and they don't count toward the week review or your form."
             else if (r.plan.oneFoot) "One-foot sessions count for your cycle, but not toward the week review: your start BPMs stay as they are."

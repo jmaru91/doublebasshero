@@ -153,7 +153,7 @@ fun TodayScreen(vm: AppViewModel) {
             }
 
             DayCard(vm, d, sel)
-            if (sel == d.today && d.calendar.day(d.today).offersRoutine) RoutineCard(vm, d)
+            if (sel == d.today) RoutineCard(vm, d)
         }
         battery?.let { w ->
             Modal({ vm.batteryWarning.value = null }) {

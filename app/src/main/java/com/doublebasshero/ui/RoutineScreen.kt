@@ -30,22 +30,27 @@ import androidx.compose.ui.unit.sp
 import com.doublebasshero.data.AppData
 import com.doublebasshero.engine.PushUps
 import com.doublebasshero.engine.RestRoutines
+import com.doublebasshero.engine.RoutineOffer
 import com.doublebasshero.engine.RoutinePhase
 import com.doublebasshero.engine.RoutineState
 import com.doublebasshero.engine.weekStart
 import com.doublebasshero.session.LiveRoutine
+import java.time.LocalDate
 
-/** Today, on a rest day: the optional routine (§3.15), or what was done. */
+/** Today: the optional full-body routine (§3.15) when the day offers it, or what was done. */
 @Composable
 fun RoutineCard(vm: AppViewModel, d: AppData) {
+    val offer = d.routineOffer(d.today)
+    if (offer == RoutineOffer.NONE) return
     val done = d.routineOn(d.today)
     val routine = done?.let { d.routineOf(it) } ?: d.nextRoutine
-    val week = d.calendar.week(d.today.weekStart()).filter { it.offersRoutine }.map { it.date }
+    val pushUps = d.pushUpsOn(d.today)
+    val week = (0L..6L).count { d.routineOn(d.today.weekStart().plusDays(it)) != null }
     Card(border = C.hybrid) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("Optional · ${routine.title}", Modifier.weight(1f))
             Text(
-                (if (done != null) "Done" else "${week.count { d.routineOn(it) != null }} of ${week.size} this week").uppercase(),
+                (if (done != null) "Done" else "$week this week").uppercase(),
                 style = hud(14.sp, FontWeight.Bold, if (done != null) C.hybrid else C.muted),
             )
         }
@@ -55,17 +60,22 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
             if (reps.isNotEmpty()) Body("Push-ups: ${reps.joinToString(" + ")}. Next time: ${d.pushUpTarget.joinToString(" + ")}.")
             return@Card
         }
-        Hud("Full body · ~${RestRoutines.minutes(routine)}′", 24.sp, italic = true)
+        Hud("Full body · ~${RestRoutines.minutes(routine, pushUps.isNotEmpty())}′", 24.sp, italic = true)
+        if (offer == RoutineOffer.RECOVERY) {
+            Body("You did it yesterday: today is for recovery." + if (pushUps.isEmpty()) " If you feel like it anyway, it skips the push-ups." else "", size = 13.sp)
+            GhostButton("Start anyway", vm::startRoutine, Modifier.fillMaxWidth())
+            return@Card
+        }
         Body("If you have time. Two easy rounds, then stretching, light on the legs.", size = 13.sp)
         Column {
-            routine.strength.forEach { ex ->
+            routine.strength.filter { pushUps.isNotEmpty() || it != RestRoutines.PUSH_UPS }.forEach { ex ->
                 Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FigureView(ex.figure, C.hybrid, Modifier.width(66.dp))
                     HGap(12.dp)
                     Text(ex.title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(
-                        if (ex == RestRoutines.PUSH_UPS) d.pushUpTarget.joinToString(" + ") else "${RestRoutines.ROUNDS} × ${RestRoutines.WORK_SEC} s",
+                        if (ex == RestRoutines.PUSH_UPS) pushUps.joinToString(" + ") else "${RestRoutines.ROUNDS} × ${RestRoutines.WORK_SEC} s",
                         color = C.muted, fontSize = 13.sp,
                     )
                 }
@@ -77,6 +87,29 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
             }
         }
         PrimaryButton("Start routine", vm::startRoutine, color = C.hybrid)
+    }
+}
+
+/** In the summary of a complete session: 10 more minutes? */
+@Composable
+fun RoutinePrompt(vm: AppViewModel, date: LocalDate) {
+    val data by vm.data.collectAsState()
+    val d = data ?: return
+    var declined by remember { mutableStateOf(false) }
+    if (declined || d.routineOffer(date, justFinished = true) != RoutineOffer.SUGGESTED) return
+    val pushUps = d.pushUpsOn(date)
+    Card(border = C.hybrid) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Hud("${RestRoutines.minutes(d.nextRoutine, pushUps.isNotEmpty())} minutes of full body?", 24.sp, C.hybrid)
+                Body("${d.nextRoutine.title}: light on the legs, then stretching.", size = 13.sp)
+            }
+            FigureView(d.nextRoutine.strength[1].figure, C.hybrid, Modifier.width(90.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("Not today", { declined = true }, Modifier.weight(1f))
+            GhostButton("Start", { vm.startRoutineAfter(date) }, Modifier.weight(1f), C.text, C.hybrid)
+        }
     }
 }
 

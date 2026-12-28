@@ -181,9 +181,10 @@ private val guideSections = listOf(
         )
         Example("Rest days Thursday and Sunday: Speed on Monday (fresh after Sunday), Hybrid Tuesday, Endurance Wednesday, Friday and Saturday.")
     },
-    Section("Rest days", C.hybrid) {
+    Section("Rest days and full body", C.hybrid) {
         Body("No leg workouts, so your legs recover. Everything else is free: play songs, work on your hands, or do nothing.")
-        Body("If you have time, Today also offers a full-body routine of about 10 minutes, with no equipment. It isn't a workout to push, and it never counts as a session.")
+        Body("If you have time, the app offers a full-body routine of about 10 minutes, with no equipment: on rest days, with a reminder, and at the end of a complete session. Turn either off in Settings. It isn't a workout to push, and it never counts as a session.")
+        Body("At most every other day: if you did it yesterday, the app doesn't propose it. You can still start it from Today, without push-ups.")
         Body("Two rounds of push-ups, a back exercise, a core exercise and glute bridges: 30 seconds of work, 15 of rest. Then four stretches, 30 seconds per side. Routines A and B take turns.")
         Body("Push-ups have no timer: tap Done, then correct the number if you did more or fewer. Reach both rounds and next time there's one rep more; miss twice in a row and it drops by one.")
         Example("You start at 3 + 3. Next time 4 + 3, then 4 + 4.")

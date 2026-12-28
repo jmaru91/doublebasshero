@@ -48,8 +48,9 @@ data class RoutineStep(val phase: RoutinePhase, val exercise: RoutineExercise, v
 /** The routine in progress. [pushUps]: reps done per round; a skipped round is missing. */
 data class RoutineState(
     val routine: RestRoutine,
+    /** Push-ups per round; empty = a day without push-ups. */
     val target: List<Int>,
-    val steps: List<RoutineStep> = RestRoutines.steps(routine),
+    val steps: List<RoutineStep> = RestRoutines.steps(routine, pushUps = target.isNotEmpty()),
     val index: Int = 0,
     val pushUps: Map<Int, Int> = emptyMap(),
 ) {
@@ -93,8 +94,8 @@ object RestRoutines {
     fun next(doneBefore: Int): RestRoutine = RestRoutine.entries[doneBefore.mod(RestRoutine.entries.size)]
 
     /** Get ready, two rounds of strength, then the stretching once; a rest in between, none after the last. */
-    fun steps(routine: RestRoutine): List<RoutineStep> {
-        val order = (1..ROUNDS).flatMap { r -> routine.strength.map { it to r } } + STRETCHES.map { it to 0 }
+    fun steps(routine: RestRoutine, pushUps: Boolean = true): List<RoutineStep> {
+        val order = (1..ROUNDS).flatMap { r -> routine.strength.filter { pushUps || it != PUSH_UPS }.map { it to r } } + STRETCHES.map { it to 0 }
         return order.flatMapIndexed { i, (ex, round) ->
             val before = when {
                 i == 0 -> RoutineStep(RoutinePhase.READY, ex, round, READY_SEC * 1000L)
@@ -110,7 +111,7 @@ object RestRoutines {
         }
     }
 
-    fun minutes(routine: RestRoutine): Int = ((steps(routine).sumOf { it.durationMs ?: (PUSH_UPS_SEC * 1000L) } + 30_000) / 60_000).toInt()
+    fun minutes(routine: RestRoutine, pushUps: Boolean = true): Int = ((steps(routine, pushUps).sumOf { it.durationMs ?: (PUSH_UPS_SEC * 1000L) } + 30_000) / 60_000).toInt()
 
     /** Next step. Done on push-ups counts the target reps, to correct during the rest; [skip] counts nothing. */
     fun advance(state: RoutineState, skip: Boolean = false): RoutineState {
@@ -126,6 +127,28 @@ object RestRoutines {
     /** Past the middle of a stretch done one side at a time. */
     fun onSecondSide(step: RoutineStep, elapsedMs: Long): Boolean =
         step.phase == RoutinePhase.WORK && step.exercise.switchSides && step.durationMs != null && elapsedMs >= step.durationMs / 2
+}
+
+/** How the app offers the routine on a day (§3.15). */
+enum class RoutineOffer {
+    /** Not offered. */
+    NONE,
+    /** Proposed: on Today, after the session, in the reminder. */
+    SUGGESTED,
+    /** Done yesterday: today is for recovery, but it can be started by hand from Today. */
+    RECOVERY,
+    DONE,
+}
+
+/** When to offer the routine, from the two switches in Settings: at most every other day. */
+data class RoutineRules(val restDays: Boolean = true, val afterWorkouts: Boolean = true) {
+    /** [restDay]: a rest day of the plan. [workoutDone]: a complete session that day, boss fight excluded. */
+    fun offer(restDay: Boolean, workoutDone: Boolean, doneToday: Boolean, doneYesterday: Boolean): RoutineOffer = when {
+        doneToday -> RoutineOffer.DONE
+        !(restDay && restDays || workoutDone && afterWorkouts) -> RoutineOffer.NONE
+        doneYesterday -> RoutineOffer.RECOVERY
+        else -> RoutineOffer.SUGGESTED
+    }
 }
 
 /** Push-ups grow by one rep at a time (§3.15). */

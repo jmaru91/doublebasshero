@@ -21,6 +21,7 @@ import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.ResumeAction
 import com.doublebasshero.engine.ResumePolicy
 import com.doublebasshero.engine.Retest
+import com.doublebasshero.engine.RoutineOffer
 import com.doublebasshero.engine.SessionBuilder
 import com.doublebasshero.engine.SessionRunner
 import com.doublebasshero.engine.StartKey
@@ -29,6 +30,8 @@ import com.doublebasshero.engine.weekStart
 import com.doublebasshero.notify.Reminders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -269,10 +272,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------- rest-day routine (§3.15) ----------
 
+    /** From Today, or from the rest-day reminder. */
     fun startRoutine() {
         val d = data.value ?: return
-        if (live.value != null || !d.calendar.day(d.today).offersRoutine || d.routineOn(d.today) != null) return
-        routine.start(d.nextRoutine, d.pushUpTarget, d.today)
+        val offer = d.routineOffer(d.today)
+        if (live.value != null || (offer != RoutineOffer.SUGGESTED && offer != RoutineOffer.RECOVERY)) return
+        routine.start(d.nextRoutine, d.pushUpsOn(d.today), d.today)
+    }
+
+    /** From the summary of a session, on that session's day (it may have ended after midnight). */
+    fun startRoutineAfter(date: LocalDate) {
+        val d = data.value ?: return
+        finishSummary()
+        if (d.routineOn(date) == null) routine.start(d.nextRoutine, d.pushUpsOn(date), date)
     }
 
     /** [count]: stopped early, but it counts as done. A finished routine is already saved. */
@@ -419,9 +431,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun handleIntent(intent: Intent?) {
-        when (intent?.action) {
-            Reminders.ACTION_START -> if (controller.state.value == null && routine.state.value == null) startDay(LocalDate.now())
-            Reminders.ACTION_REVIEW -> screen.value = Screen.Review
+        val action = intent?.action
+        if (action != Reminders.ACTION_START && action != Reminders.ACTION_REVIEW) return
+        // Once: Android hands the same intent back if it recreates the activity.
+        intent.action = Intent.ACTION_MAIN
+        viewModelScope.launch {
+            // Opened by the notification, the app is still loading.
+            val d = data.filterNotNull().first()
+            when {
+                action == Reminders.ACTION_REVIEW -> screen.value = Screen.Review
+                controller.state.value != null || routine.state.value != null -> Unit
+                d.calendar.day(LocalDate.now()).offersRoutine -> startRoutine()
+                else -> startDay(LocalDate.now())
+            }
         }
     }
 

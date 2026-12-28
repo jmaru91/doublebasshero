@@ -39,7 +39,7 @@ data class ProfileEntity(
     val reminderMinutes: String = "1080,1080,1080,1080,1080,1080,1080",
     val missedMinutes: Int = 1260,
     /** Disabled notification types, comma separated. */
-    val disabledNotifications: String = "REST_DAY",
+    val disabledNotifications: String = "",
     /** No longer used (it switched the end-of-rest cue, gone now that rests start the next set by themselves); kept so the schema stays the same. */
     val restCue: Boolean = true,
     val voicePrompts: Boolean = true,
@@ -68,6 +68,9 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "-1") val movedDeload: Long = -1,
     /** Mondays (epoch days) of the past deload weeks that were full rest, comma separated. */
     @ColumnInfo(defaultValue = "") val restWeeks: String = "",
+    /** Offer the full-body routine (§3.15) on rest days, and after a complete session. */
+    @ColumnInfo(defaultValue = "1") val routineRestDays: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val routineAfterWorkouts: Boolean = true,
 )
 
 @Serializable
@@ -259,7 +262,7 @@ abstract class DbhDatabase : RoomDatabase() {
     abstract fun dao(): TrainingDao
 
     companion object {
-        const val VERSION = 10
+        const val VERSION = 11
 
         /** v2: no-pedals mode. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -329,9 +332,18 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v11: when to offer the routine. Its rest-day reminder, off until now, goes on with it. */
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN routineRestDays INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE profile ADD COLUMN routineAfterWorkouts INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("UPDATE profile SET disabledNotifications = TRIM(REPLACE(',' || disabledNotifications || ',', ',REST_DAY,', ','), ',')")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build()
     }
 }

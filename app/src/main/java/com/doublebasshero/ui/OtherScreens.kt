@@ -415,7 +415,7 @@ fun SettingsScreen(vm: AppViewModel) {
     ) {
         ScreenHeader("Settings", "Reminders and session cues") { vm.go(Screen.Today) }
         Label("Training reminders")
-        ReminderEditor(minutes, plan.map { if (it.isTraining) it.dayName() else "Usual day off · no reminder" }) { m ->
+        ReminderEditor(minutes, plan.map { if (it.isTraining) it.dayName() else if (p.routineRestDays && NotificationType.REST_DAY in prefs.enabled) "Usual day off · full-body routine" else "Usual day off · no reminder" }) { m ->
             vm.updateSettings { it.copy(reminderMinutes = m.joinToString(",")) }
         }
         Card(padding = 12.dp) {
@@ -477,6 +477,12 @@ fun SettingsScreen(vm: AppViewModel) {
                     Text("CLEAR DATE", style = hud(14.sp, FontWeight.Bold, C.speed), modifier = Modifier.clickable(role = Role.Button) { vm.updateSettings { it.copy(noPedalsUntil = -1) } }.padding(vertical = 6.dp))
                 }
             }
+        }
+        Label("Full-body routine · ~10 min")
+        Card(padding = 12.dp) {
+            ToggleRow("On rest days", "On Today, and in the rest-day reminder", p.routineRestDays) { on -> vm.updateSettings { it.copy(routineRestDays = on) } }
+            ToggleRow("After workouts", "Asks at the end of a complete session, not after a boss fight", p.routineAfterWorkouts) { on -> vm.updateSettings { it.copy(routineAfterWorkouts = on) } }
+            Body("At most every other day: if you did it yesterday, the app doesn't propose it.", color = C.muted, size = 12.sp)
         }
         Label("Backup")
         BackupCard(vm)

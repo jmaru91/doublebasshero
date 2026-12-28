@@ -119,7 +119,7 @@ class CalendarTest {
         val sat = NotificationPlanner.plan(day.copy(date = LocalDate.of(2026, 10, 31), weekReviewPending = false, deloadStarts = false), prefs)
         assertEquals(LocalTime.of(9, 0), sat[0].time)
         val rest = NotificationPlanner.plan(day.copy(type = DayType.REST, weekReviewPending = false, deloadStarts = false), prefs)
-        assertTrue(rest.isEmpty(), "rest-day notifications are off by default")
+        assertTrue(rest.isEmpty(), "no reminder on a rest day without the routine")
         val done = NotificationPlanner.plan(day.copy(sessionDone = true, weekReviewPending = false, deloadStarts = false), prefs)
         assertTrue(done.isEmpty())
     }

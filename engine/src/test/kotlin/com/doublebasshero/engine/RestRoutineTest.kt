@@ -63,6 +63,31 @@ class RestRoutineTest {
         assertEquals(s, RestRoutines.advance(s))
     }
 
+    @Test fun `a day without push-ups`() {
+        val s = RoutineState(RestRoutine.B, emptyList())
+        assertTrue(s.steps.none { it.exercise == RestRoutines.PUSH_UPS || it.durationMs == null })
+        assertEquals("Bird dog", s.step?.exercise?.title)
+        var end = s
+        while (!end.finished) end = RestRoutines.advance(end)
+        assertEquals(emptyList(), end.pushUpLog)
+        assertEquals(9, RestRoutines.minutes(RestRoutine.B, pushUps = false))
+    }
+
+    @Test fun `offered on rest days and after workouts, every other day`() {
+        fun offer(r: RoutineRules = RoutineRules(), rest: Boolean = false, workout: Boolean = false, today: Boolean = false, yesterday: Boolean = false) =
+            r.offer(rest, workout, today, yesterday)
+        assertEquals(RoutineOffer.SUGGESTED, offer(rest = true))
+        assertEquals(RoutineOffer.SUGGESTED, offer(workout = true))
+        assertEquals(RoutineOffer.NONE, offer(), "a training day before the session")
+        assertEquals(RoutineOffer.RECOVERY, offer(rest = true, yesterday = true))
+        assertEquals(RoutineOffer.RECOVERY, offer(workout = true, yesterday = true))
+        assertEquals(RoutineOffer.DONE, offer(workout = true, today = true, yesterday = true))
+        assertEquals(RoutineOffer.NONE, offer(RoutineRules(restDays = false), rest = true))
+        assertEquals(RoutineOffer.SUGGESTED, offer(RoutineRules(restDays = false), workout = true))
+        assertEquals(RoutineOffer.NONE, offer(RoutineRules(afterWorkouts = false), workout = true))
+        assertEquals(RoutineOffer.DONE, offer(RoutineRules(false, false), rest = true, today = true))
+    }
+
     @Test fun `stretches change side halfway`() {
         val stretch = RestRoutines.steps(RestRoutine.A).last()
         assertFalse(RestRoutines.onSecondSide(stretch, 29_999))
@@ -86,15 +111,15 @@ class RestRoutineTest {
         assertTrue(plans.filter { it.dayType == DayType.SPEED }.none { p -> p.warmup.any { it.title == "Jumping jacks" } })
     }
 
-    @Test fun `the rest-day reminder names the routine and stops once it is done`() {
+    @Test fun `the rest-day reminder comes only with the routine`() {
         val day = NotificationDay(
             date = monday, type = DayType.REST, estimatedMinutes = 0, pedalStartBpm = null, sessionDone = false, weekReviewPending = false,
             reviewChanges = 0, benchmarkJustUnlockedFor = null, deloadStarts = false, cycleStarts = false, routineMinutes = 10,
         )
         val prefs = NotificationPrefs(enabled = NotificationType.entries.toSet())
         assertEquals("Rest day · ~10 min", NotificationPlanner.plan(day, prefs).single().title)
-        assertTrue(NotificationPlanner.plan(day.copy(routineDone = true), prefs).isEmpty())
-        assertEquals("No leg work today.", NotificationPlanner.plan(day.copy(routineMinutes = null), prefs).single().text)
+        assertEquals(listOf(NotificationAction.START), NotificationPlanner.plan(day, prefs).single().actions)
+        assertTrue(NotificationPlanner.plan(day.copy(routineMinutes = null), prefs).isEmpty(), "done, done yesterday or switched off")
     }
 
     @Test fun `figures stay on the board with limbs of a steady length`() {

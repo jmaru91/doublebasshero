@@ -46,6 +46,8 @@ Deload as full rest, and moved to another week (§3.12; database migration 8 →
 
 Rotating warm-up openers (§3.6) and the rest-day routine (§3.15; database migration 9 → 10), with animated figures. Engine rules unit-tested. The migration over v9 data is tested on the JVM. Not verified yet on a device: the routine screen, its voice and chimes, the figures in time with the metronome.
 
+The routine is also offered after workouts, with settings and a Start button on the rest-day reminder (database migration 10 → 11, tested on the JVM).
+
 Backup (§6.10): export and import as JSON. Round trip and refused files tested on the JVM; the file pickers not verified yet on a device.
 
 GitHub Actions: tests and debug build on every push, release APK on a `v*` tag.

@@ -65,7 +65,7 @@ class BackupTest {
             old.execSQL(
                 "INSERT INTO profile (id, onboarded, trueBpm, restDay1, restDay2, programStart, cycleStart, benchmarkUnlocked, prioritizeWeak, lastProcessedWeek, " +
                     "pendingReviewWeek, reminderMinutes, missedMinutes, disabledNotifications, restCue, voicePrompts, notice, startRule, oneFoot) " +
-                    "VALUES (0, 1, 117, 3, 6, 20000, 20000, 0, 1, 20000, -1, '1080,1080,1080,1080,1080,1080,1080', 1260, 'REST_DAY', 1, 1, '', 3, 1)",
+                    "VALUES (0, 1, 117, 3, 6, 20000, 20000, 0, 1, 20000, -1, '1080,1080,1080,1080,1080,1080,1080', 1260, 'MISSED_SESSION,REST_DAY,CYCLE', 1, 1, '', 3, 1)",
             )
             old.execSQL("INSERT INTO start_bpm VALUES ('FLOOR_HIP', 'SPEED', 118, 1)")
             old.execSQL(
@@ -78,6 +78,8 @@ class BackupTest {
         val p = dao.profileNow()!!
         assertEquals(117, p.trueBpm)
         assertTrue(p.oneFoot)
+        assertTrue(p.routineRestDays && p.routineAfterWorkouts)
+        assertEquals("MISSED_SESSION,CYCLE", p.disabledNotifications, "only the rest-day reminder goes on")
         assertEquals(listOf(StartBpmEntity("FLOOR_HIP", "SPEED", 118, 1)), dao.startBpmsNow())
         assertEquals(sets, decodeSets(dao.sessionsNow().single().setsJson))
         assertEquals(emptyList(), dao.restRoutinesNow())

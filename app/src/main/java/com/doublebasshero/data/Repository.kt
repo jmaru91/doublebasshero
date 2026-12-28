@@ -13,6 +13,8 @@ import com.doublebasshero.engine.PushUps
 import com.doublebasshero.engine.Ramp
 import com.doublebasshero.engine.RestRoutine
 import com.doublebasshero.engine.RestRoutines
+import com.doublebasshero.engine.RoutineOffer
+import com.doublebasshero.engine.RoutineRules
 import com.doublebasshero.engine.Profile
 import com.doublebasshero.engine.Recommendation
 import com.doublebasshero.engine.RunnerState
@@ -122,6 +124,17 @@ data class AppData(
 
     /** Push-ups per round for the next routine. */
     val pushUpTarget: List<Int> get() = PushUps.target(restRoutines.map { PushUps.decode(it.pushUps) })
+
+    /** The same, or empty the day after push-ups: they need a day of rest. */
+    fun pushUpsOn(date: LocalDate): List<Int> = if (routineOn(date.minusDays(1))?.pushUps.isNullOrEmpty()) pushUpTarget else emptyList()
+
+    /** How the full-body routine is offered on [date] (§3.15). [justFinished]: its session is over but maybe not stored yet. */
+    fun routineOffer(date: LocalDate, justFinished: Boolean = false): RoutineOffer {
+        val info = calendar.day(date)
+        val done = justFinished || info.session?.let { !it.partial && it.dayType != DayType.BENCHMARK } == true
+        return RoutineRules(profile.routineRestDays, profile.routineAfterWorkouts)
+            .offer(info.offersRoutine, done, routineOn(date) != null, routineOn(date.minusDays(1)) != null)
+    }
 
     /** Recommendations for the ended week waiting for review, or null. */
     val review: Pair<LocalDate, List<Recommendation>>? by lazy {
@@ -422,8 +435,7 @@ class Repository(private val dao: TrainingDao) {
             cycleStarts = cycleStarts,
             deloadRest = info.restWeek,
             hardWeeks = data.calendar.profile.cycle.hardWeeks(date),
-            routineMinutes = if (info.offersRoutine) RestRoutines.minutes(data.nextRoutine) else null,
-            routineDone = data.routineOn(date) != null,
+            routineMinutes = if (data.routineOffer(date) == RoutineOffer.SUGGESTED) RestRoutines.minutes(data.nextRoutine) else null,
         )
     }
 }

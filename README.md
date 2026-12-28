@@ -16,7 +16,7 @@ The training method follows the Art of Double Bass routine: three pillars (form,
 - **Benchmark and level up**: the benchmark unlocks only when every exercise reaches the level's top BPM on Endurance days, and it is scheduled on a fresh day.
 - **No-pedals mode**: for holidays and travel. Switched on in Settings, with an optional return date. Floor exercises replace Pedal Normal and keep the same session length; the benchmark waits until you're back on pedals. Without a proper seat, **one foot at a time** splits the sets between the feet, with a voice cue to switch, and keeps your start BPMs as they are.
 - **3 + 1 cycle**: three hard weeks, then a deload week, light or full rest, which can be moved earlier or later. A week with fewer than 3 sessions counts as a deload.
-- **Full-body routine**: optional, on rest days and after workouts, at most every other day; about 10 minutes, no equipment and light on the legs. Two rounds of push-ups, back, core and glute bridges, then stretching, with animated figures. Push-ups grow a rep at a time from what you actually did.
+- **Full-body routine**: optional, on rest days and after workouts, at most every other day; about 11 minutes, no equipment and light on the legs. Two rounds of push-ups, back, core and glute bridges, then stretching, with animated figures. Push-ups grow a rep at a time from what you actually did.
 - **Works with the screen off**:
   - quarter-note metronome, sample-accurate, with the beat-1 accent telling you the bar type;
   - voice prompts and end-of-rest cues;

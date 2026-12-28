@@ -478,7 +478,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
             }
         }
-        Label("Full-body routine · ~10 min")
+        Label("Full-body routine · ~11 min")
         Card(padding = 12.dp) {
             ToggleRow("On rest days", "On Today, and in the rest-day reminder", p.routineRestDays) { on -> vm.updateSettings { it.copy(routineRestDays = on) } }
             ToggleRow("After workouts", "Asks at the end of a complete session, not after a boss fight", p.routineAfterWorkouts) { on -> vm.updateSettings { it.copy(routineAfterWorkouts = on) } }

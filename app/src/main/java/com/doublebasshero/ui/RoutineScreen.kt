@@ -83,7 +83,7 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
                 Text("${RestRoutines.STRETCHES.size} stretches", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${RestRoutines.STRETCH_SEC / 2} s per side", color = C.muted, fontSize = 13.sp)
+                Text("${RestRoutines.STRETCH_SEC} s each", color = C.muted, fontSize = 13.sp)
             }
         }
         PrimaryButton("Start routine", vm::startRoutine, color = C.hybrid)

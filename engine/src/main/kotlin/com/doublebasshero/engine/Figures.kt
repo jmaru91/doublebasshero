@@ -115,12 +115,21 @@ object Figures {
         wallX = 105f,
     )
 
-    val HIP_FLEXOR = run {
-        fun at(x: Int): Pose {
-            val arm = pts(84 + x, 47, 90 + x, 60)
-            return Pose(pt(75 + x, 24), pt(74 + x, 35), pt(74 + x, 64), arm, arm, pts(93 + x, 66, 94, 86, 103, 86), pts(66 + x / 3, 84, 47, 85, 43, 88))
-        }
-        Figure(listOf(at(0), at(8)))
+    /** Standing: the back leg is the one that stretches. */
+    val HIP_FLEXOR = Figure(
+        listOf(
+            Pose(pt(74, 12), pt(73, 23), pt(72, 52), pts(61, 35, 70, 47), pts(90, 31, 107, 28), pts(58, 70, 43, 84, 48, 90), pts(92, 64, 91, 86, 99, 87)),
+            Pose(pt(77, 13), pt(76, 24), pt(76, 53), pts(64, 36, 74, 48), pts(92, 32, 107, 28), pts(61, 71, 43, 84, 48, 90), pts(95, 65, 91, 86, 99, 87)),
+        ),
+        wallX = 110f,
+    )
+
+    /** Front view, sitting. */
+    val BUTTERFLY = run {
+        fun at(kneeY: Int) = Pose(
+            pt(75, 32), pt(75, 44), pt(75, 78), pts(61, 60, 72, 82), pts(89, 60, 78, 82), pts(54, kneeY, 72, 87, 74, 89), pts(96, kneeY, 78, 87, 76, 89),
+        )
+        Figure(listOf(at(78), at(83)))
     }
 
     val CALF_STRETCH = Figure(

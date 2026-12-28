@@ -121,7 +121,7 @@ object RestRoutines {
     const val READY_SEC = 10
     const val WORK_SEC = 30
     const val REST_SEC = 15
-    /** One stretch, both sides: 30 seconds each. */
+    /** One stretch: 30 seconds per side, or a minute if it works both sides at once. */
     const val STRETCH_SEC = 60
     const val STRETCH_REST_SEC = 5
     const val ROUNDS = 2
@@ -143,7 +143,8 @@ object RestRoutines {
 
     val STRETCHES = listOf(
         RoutineExercise("Quad stretch", "Standing, a hand on the wall: hold one foot behind you, knees close.", Figures.QUAD_STRETCH, switchSides = true),
-        RoutineExercise("Hip flexor stretch", "One knee down: chest up, ease the hips forward.", Figures.HIP_FLEXOR, switchSides = true),
+        RoutineExercise("Hip flexor stretch", "Short lunge, a hand on the wall, back leg straight, heel up. Squeeze that glute and ease the hips forward.", Figures.HIP_FLEXOR, switchSides = true),
+        RoutineExercise("Butterfly stretch", "Sitting, soles together, back tall: let the knees sink. Don't push or bounce.", Figures.BUTTERFLY),
         RoutineExercise("Calf stretch", "Hands on the wall, back leg straight, heel on the floor.", Figures.CALF_STRETCH, switchSides = true),
         RoutineExercise("Hamstring stretch", "One leg straight in front, heel down: lean from the hips, back straight.", Figures.HAMSTRING, switchSides = true),
     )

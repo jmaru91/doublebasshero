@@ -418,7 +418,7 @@ An option of no-pedals mode, for when there is no proper seat either and balanci
 
 ### 3.15 The full-body routine
 
-A rest day has **no leg workouts; everything else is free** (songs, hands, nothing at all), and the app asks for none of it. If there is time, it offers an optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 10 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
+A rest day has **no leg workouts; everything else is free** (songs, hands, nothing at all), and the app asks for none of it. If there is time, it offers an optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 11 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
 
 | | A | B |
 |---|---|---|
@@ -427,13 +427,13 @@ A rest day has **no leg workouts; everything else is free** (songs, hands, nothi
 | Core | Plank | Dead bug |
 | Glutes | Glute bridge | Glute bridge |
 
-- **Two rounds**, 30 s of work and 15 s of rest, then four **stretches** once: quads, hip flexors, calves, hamstrings, 30 s per side.
+- **Two rounds**, 30 s of work and 15 s of rest, then five **stretches** once: quads, hip flexors (standing), butterfly (inner thighs), calves, hamstrings; a minute each, 30 s per side where there are sides.
 - **Guided reps:** superman, glute bridge, bird dog and dead bug have a set pace. A high note and the voice call the contraction (Lift, Up, Reach, Lower), a low note and the voice the way back; the figure moves with them and the screen counts the reps. With voice prompts off, only the notes. Push-ups are at your own pace; the plank and the stretches are held.
 - **A and B take turns**, by how many routines were done.
 - **Push-ups** have no timer: **Done** counts the target, and the number can be corrected during the rest and at the end. The target starts at **3 + 3**. Both rounds reached: one rep more in all (4 + 3, then 4 + 4), two if both were beaten. Missed: the same again; missed twice in a row: one less. A skipped round leaves the target as it is.
 - **When it is offered**, with a switch for each in Settings (both on):
   - **Rest days** of the plan (also in a deload week of full rest), not skipped or unavailable days: on Today and with the rest-day reminder, whose **Start** opens it.
-  - **After workouts:** the summary of a complete session asks "10 minutes of full body?", **Start** or **Not today**; then it stays on Today. Not after a partial session or a boss fight.
+  - **After workouts:** the summary of a complete session asks "11 minutes of full body?", **Start** or **Not today**; then it stays on Today. Not after a partial session or a boss fight.
 - **At most every other day.** Done yesterday: it isn't proposed and there's no reminder; it can still be started by hand from Today. The day after push-ups, the routine leaves them out. Once a day in any case.
 - **Stopped early:** it can be counted from the end of the first round.
 - **What it doesn't touch:** it is not a session. The cycle, the week review, make-up days and "fresh day" rules still see a rest day.
@@ -665,7 +665,7 @@ Principle: **few and useful**. At most one planning notification per day, outsid
 | **Benchmark unlocked** | When the week review unlocks it | "Benchmark unlocked: Friday, 120 BPM." | On |
 | **Benchmark day** | Morning of the benchmark day | "Benchmark today. Warm up and stay fresh." | On |
 | **Deload / new cycle** | First day of the deload week, and of the next week 1 | "Deload week: floor exercises only, half the sets, no ramp." (full rest: "Deload week: full rest, no sessions.") / "New cycle: week 1 of 3." | On |
-| **Rest day** | Rest days | "Rest day · ~10 min. Full-body routine, light on the legs." With **Start**. Not once the routine is done, nor the day after | On |
+| **Rest day** | Rest days | "Rest day · ~11 min. Full-body routine, light on the legs." With **Start**. Not once the routine is done, nor the day after | On |
 
 **During a session** (foreground service, required by Android to keep the metronome running):
 - A persistent notification shows the exercise, set and BPM, with **Pause** and **Skip** buttons on the lock screen.

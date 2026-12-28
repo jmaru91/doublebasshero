@@ -14,10 +14,10 @@ class RestRoutineTest {
         trueBpm = 112, restDays = setOf(3, 6), programStart = monday.minusWeeks(1), cycleStart = monday.minusWeeks(1), benchmarkUnlocked = false,
     )
 
-    @Test fun `about 10 minutes, two rounds and then the stretching`() {
+    @Test fun `about 11 minutes, two rounds and then the stretching`() {
         for (r in RestRoutine.entries) {
             val s = RestRoutines.steps(r)
-            assertEquals(10, RestRoutines.minutes(r))
+            assertEquals(11, RestRoutines.minutes(r))
             assertEquals(RoutinePhase.READY, s.first().phase)
             assertEquals(RoutinePhase.WORK, s.last().phase, "no rest after the last exercise")
             assertEquals(r.strength + r.strength + RestRoutines.STRETCHES, s.filter { it.phase == RoutinePhase.WORK }.map { it.exercise })
@@ -91,7 +91,7 @@ class RestRoutineTest {
         var end = s
         while (!end.finished) end = RestRoutines.advance(end)
         assertEquals(emptyList(), end.pushUpLog)
-        assertEquals(9, RestRoutines.minutes(RestRoutine.B, pushUps = false))
+        assertEquals(10, RestRoutines.minutes(RestRoutine.B, pushUps = false))
     }
 
     @Test fun `offered on rest days and after workouts, every other day`() {

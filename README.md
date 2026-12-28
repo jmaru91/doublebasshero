@@ -43,6 +43,10 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 APKs are written to `app/build/outputs/apk/<debug|release>/`.
 
+## Beta
+
+`./gradlew :app:assembleBeta` builds **DBH Beta**: a separate app that installs next to the real one, with its own data and a yellow icon. GitHub Actions attaches it to every run as the `dbh-beta` artifact (sign in to download it).
+
 ## Releases
 
 GitHub Actions runs the tests and a debug build on every push. Pushing a tag also builds the release APK and publishes it on the Releases page. The tag must match `versionName` in `app/build.gradle.kts` (raise `versionCode` too):

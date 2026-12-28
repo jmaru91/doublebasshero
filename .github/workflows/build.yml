@@ -1,6 +1,6 @@
 name: Build
 
-# Every branch: tests and a debug build. A tag like v0.3.0: tests, then a signed release APK on the Releases page.
+# Every branch: tests, a debug build and the beta APK (in the run's artifacts). A tag like v0.3.0: tests, then a signed release APK on the Releases page.
 on:
   push:
     branches: ["**"]
@@ -23,6 +23,12 @@ jobs:
         run: ./gradlew :engine:test :app:testDebugUnitTest --console=plain
       - name: Debug build
         run: ./gradlew :app:assembleDebug --console=plain
+      - name: Beta build
+        run: ./gradlew :app:assembleBeta --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbh-beta
+          path: app/build/outputs/apk/beta/app-beta.apk
       # Room writes the schema of a new database version during the build: it has to be committed.
       - uses: actions/upload-artifact@v4
         with:

@@ -28,6 +28,14 @@ android {
         }
     }
 
+    // A key made for the beta only, public on purpose: every build updates the previous beta.
+    signingConfigs.create("beta") {
+        storeFile = file("beta.keystore")
+        storePassword = "android"
+        keyAlias = "beta"
+        keyPassword = "android"
+    }
+
     buildTypes {
         debug {
             manifestPlaceholders["debugExported"] = "true"
@@ -36,6 +44,14 @@ android {
             manifestPlaceholders["debugExported"] = "false"
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("ci") ?: signingConfigs.getByName("debug")
+        }
+        // "DBH Beta": installs next to the real app, with its own data.
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            signingConfig = signingConfigs.getByName("beta")
+            matchingFallbacks += "release"
         }
     }
 

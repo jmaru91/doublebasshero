@@ -48,7 +48,7 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
     val week = (0L..6L).count { d.routineOn(d.today.weekStart().plusDays(it)) != null }
     Card(border = C.hybrid) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("Optional · ${routine.title}", Modifier.weight(1f))
+            Label("Optional", Modifier.weight(1f))
             Text(
                 (if (done != null) "Done" else "$week this week").uppercase(),
                 style = hud(14.sp, FontWeight.Bold, if (done != null) C.hybrid else C.muted),
@@ -103,7 +103,7 @@ fun RoutinePrompt(vm: AppViewModel, date: LocalDate) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Hud("${d.routineMinutes(date)} minutes of full body?", 24.sp, C.hybrid)
-                Body("${d.nextRoutine.title}: light on the legs, then stretching.", size = 13.sp)
+                Body("Light on the legs, then stretching.", size = 13.sp)
             }
             FigureView(d.nextRoutine.strength[1].figure, C.hybrid, Modifier.width(90.dp))
         }

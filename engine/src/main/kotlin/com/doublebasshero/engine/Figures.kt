@@ -96,20 +96,6 @@ object Figures {
         ),
     )
 
-    val BIRD_DOG = run {
-        val base = Pose(pt(99, 57), pt(88, 62), pt(55, 62), pts(88, 75, 88, 87), pts(91, 75, 92, 87), pts(55, 86, 36, 86, 31, 88), pts(59, 86, 40, 86, 35, 88))
-        val arm = pts(102, 60, 116, 58)
-        val leg = pts(36, 61, 17, 59, 14, 65)
-        Figure(listOf(base, base.copy(nearArm = arm, farLeg = leg), base, base.copy(farArm = arm, nearLeg = leg)))
-    }
-
-    val DEAD_BUG = run {
-        val base = Pose(pt(28, 80), pt(40, 84), pt(70, 84), pts(40, 69, 40, 55), pts(43, 69, 44, 55), pts(72, 64, 91, 64, 92, 57), pts(75, 65, 94, 67, 95, 60))
-        val arm = pts(27, 71, 13, 69)
-        val leg = pts(91, 78, 110, 80, 112, 73)
-        Figure(listOf(base, base.copy(nearArm = arm, farLeg = leg), base, base.copy(farArm = arm, nearLeg = leg)))
-    }
-
     val QUAD_STRETCH = Figure(
         listOf(standing.copy(nearArm = pts(63, 35, 56, 53), farArm = pts(88, 27, 102, 28), nearLeg = pts(74, 67, 56, 61, 53, 53))),
         wallX = 105f,

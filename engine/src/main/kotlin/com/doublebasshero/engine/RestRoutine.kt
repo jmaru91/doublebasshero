@@ -60,24 +60,15 @@ data class RoutineExercise(
 
 /**
  * The optional full-body routine of a rest day (§3.15): a habit, not a gym workout, and light on
- * the legs because the next session is often Speed. Two versions take turns; the stretching is the same.
+ * the legs because the next session is often Speed. Its name is stored with each one done.
  */
 enum class RestRoutine(val title: String, val strength: List<RoutineExercise>) {
     A(
-        "Routine A",
+        "Full body",
         listOf(
             RestRoutines.PUSH_UPS,
             RoutineExercise("Superman", "Face down: lift chest, arms and legs a little, hold, lower. Easier: chest and arms only.", Figures.SUPERMAN, cadence = RestRoutines.SUPERMAN_PACE),
             RestRoutines.PLANK,
-            RestRoutines.GLUTE_BRIDGE,
-        ),
-    ),
-    B(
-        "Routine B",
-        listOf(
-            RestRoutines.PUSH_UPS,
-            RoutineExercise("Bird dog", "On all fours: reach the opposite arm and leg, hold, come back, change.", Figures.BIRD_DOG, cadence = RestRoutines.sides("Reach")),
-            RoutineExercise("Dead bug", "On your back: lower the opposite arm and leg, lower back on the floor.", Figures.DEAD_BUG, cadence = RestRoutines.sides("Lower")),
             RestRoutines.GLUTE_BRIDGE,
         ),
     );
@@ -143,12 +134,6 @@ object RestRoutines {
     val SUPERMAN_PACE = Cadence(4000, listOf(CadenceBeat(0, "Lift", true), CadenceBeat(2400, "Lower", false)))
     private val BRIDGE_PACE = Cadence(4000, listOf(CadenceBeat(0, "Up", true), CadenceBeat(2000, "Down", false)))
 
-    /** One arm and the opposite leg, then the other two: a rep each. */
-    fun sides(cue: String) = Cadence(
-        7000,
-        listOf(CadenceBeat(0, cue, true), CadenceBeat(2500, "Back", false), CadenceBeat(3500, cue, true), CadenceBeat(6000, "Back", false)),
-    )
-
     val PUSH_UPS = RoutineExercise("Push-ups", "Body in one line, chest toward the floor. Stop before your form breaks.", Figures.PUSH_UP)
     val PLANK = RoutineExercise("Plank", "On your forearms, body in one line. Stop when the hips sag.", Figures.PLANK)
     val GLUTE_BRIDGE = RoutineExercise("Glute bridge", "On your back, feet flat: lift the hips, squeeze, lower slowly.", Figures.GLUTE_BRIDGE, cadence = BRIDGE_PACE)
@@ -160,9 +145,6 @@ object RestRoutines {
         RoutineExercise("Calf stretch", "Hands on the wall, back leg straight, heel on the floor.", Figures.CALF_STRETCH, switchSides = true),
         RoutineExercise("Hamstring stretch", "One leg straight in front, heel down: lean from the hips, back straight.", Figures.HAMSTRING, switchSides = true),
     )
-
-    /** A and B take turns, by how many routines were done before. */
-    fun next(doneBefore: Int): RestRoutine = RestRoutine.entries[doneBefore.mod(RestRoutine.entries.size)]
 
     /** Get ready, two rounds of strength, then the stretching once; a rest in between, none after the last. */
     fun steps(routine: RestRoutine, pushUps: Boolean = true, plankSec: Int = Planks.START_SEC): List<RoutineStep> {

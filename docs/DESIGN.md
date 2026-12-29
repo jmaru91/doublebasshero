@@ -420,17 +420,11 @@ An option of no-pedals mode, for when there is no proper seat either and balanci
 
 A rest day has **no leg workouts; everything else is free** (songs, hands, nothing at all), and the app asks for none of it. If there is time, it offers an optional full-body routine on planned rest days, a habit tied to one that already works. No equipment, about 11 minutes, not a gym workout. **Light on the legs**, because Speed often comes the day after.
 
-| | A | B |
-|---|---|---|
-| Push | Push-ups | Push-ups |
-| Back | Superman | Bird dog |
-| Core | Plank | Dead bug |
-| Glutes | Glute bridge | Glute bridge |
+Push-ups, superman (back), plank (core), glute bridge.
 
 - **Two rounds**, 30 s of work and 15 s of rest, then five **stretches** once: quads, hip flexors (standing), butterfly (inner thighs), calves, hamstrings; a minute each, 30 s per side where there are sides.
-- **The plank** (routine A) starts at **30 s** a round. Both rounds held: 5 s more, up to **60 s**. Not held ("I had to stop" keeps the seconds, which can be corrected like the push-ups): the same again; twice in a row: 5 s less, never under 15. A skipped round leaves it as it is.
-- **Guided reps:** superman, glute bridge, bird dog and dead bug have a set pace. A high note and the voice call the contraction (Lift, Up, Reach, Lower), a low note and the voice the way back; the figure moves with them and the screen counts the reps. With voice prompts off, only the notes. Push-ups are at your own pace; the plank and the stretches are held.
-- **A and B take turns**, by how many routines were done.
+- **The plank** starts at **30 s** a round. Both rounds held: 5 s more, up to **60 s**. Not held ("I had to stop" keeps the seconds, which can be corrected like the push-ups): the same again; twice in a row: 5 s less, never under 15. A skipped round leaves it as it is.
+- **Guided reps:** superman and glute bridge have a set pace. A high note and the voice call the contraction (Lift, Up), a low note and the voice the way back; the figure moves with them and the screen counts the reps. With voice prompts off, only the notes. Push-ups are at your own pace; the plank and the stretches are held.
 - **Push-ups** have no timer: **Done** counts the target, and the number can be corrected during the rest and at the end. The target starts at **3 + 3**. Both rounds reached: one rep more in all (4 + 3, then 4 + 4), two if both were beaten. Missed: the same again; missed twice in a row: one less. A skipped round leaves the target as it is.
 - **When it is offered**, with a switch for each in Settings (both on):
   - **Rest days** of the plan (also in a deload week of full rest), not skipped or unavailable days: on Today and with the rest-day reminder, whose **Start** opens it.
@@ -508,7 +502,7 @@ Session          { id, date, dayType, level, startedAt, endedAt, completed }
 SetLog           { sessionId, exerciseId, setIndex, bpm, durationSec, restAfterSec }
 SetRating        { sessionId, exerciseId, setIndex, rating (CLEAN|SHAKY|BROKEN) }
 CycleState       { cycleStart, movedDeload (Monday, or none), deloadRest, restWeeks (Mondays of the deload weeks fully rested), weekIndex, isDeload }
-RestRoutine      { date, routine (A|B), pushUps[2] or none, plank[2] seconds or none }
+RestRoutine      { date, routine (always A), pushUps[2] or none, plank[2] seconds or none }
 WeekOverride     { weekStart, unavailableDays[] }
 RampChoice       { sessionId, exerciseId, afterSet, delta (0|2|4) }
 BpmChange        { weekStart, exerciseId, dayType, fromBpm, recommendedBpm, toBpm, reason }

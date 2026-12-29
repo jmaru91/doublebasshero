@@ -121,7 +121,7 @@ data class AppData(
 
     fun routineOf(done: RestRoutineEntity): RestRoutine = RestRoutine.entries.firstOrNull { it.name == done.routine } ?: RestRoutine.A
 
-    val nextRoutine: RestRoutine get() = RestRoutines.next(restRoutines.size)
+    val nextRoutine: RestRoutine get() = RestRoutine.A
 
     /** Push-ups per round for the next routine. */
     val pushUpTarget: List<Int> get() = PushUps.target(restRoutines.map { PushUps.decode(it.pushUps) })

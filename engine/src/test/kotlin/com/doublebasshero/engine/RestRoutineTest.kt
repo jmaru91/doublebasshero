@@ -23,7 +23,6 @@ class RestRoutineTest {
             assertEquals(r.strength + r.strength + RestRoutines.STRETCHES, s.filter { it.phase == RoutinePhase.WORK }.map { it.exercise })
             assertEquals(2, s.count { it.durationMs == null }, "only the push-ups wait for Done")
         }
-        assertEquals(listOf(RestRoutine.A, RestRoutine.B, RestRoutine.A), (0..2).map { RestRoutines.next(it) })
     }
 
     @Test fun `push-ups grow a rep at a time and step back after two misses`() {
@@ -48,7 +47,7 @@ class RestRoutineTest {
         assertEquals(30, Planks.target(listOf(listOf(30, 22))), "missed once: the same again")
         assertEquals(25, Planks.target(listOf(listOf(30, 22), listOf(25, 20))))
         assertEquals(35, Planks.target(listOf(listOf(30, 22), listOf(30, 30))))
-        assertEquals(30, Planks.target(listOf(emptyList(), listOf(30))), "routine B, or incomplete")
+        assertEquals(30, Planks.target(listOf(emptyList(), listOf(30))), "skipped or incomplete")
         assertEquals(55, Planks.target((0..4).map { listOf(30 + it * 5, 30 + it * 5) }))
         assertEquals(60, Planks.target(List(20) { listOf(60, 60) }))
         assertEquals(15, Planks.target(List(20) { listOf(0, 0) }))
@@ -94,7 +93,7 @@ class RestRoutineTest {
 
     @Test fun `guided reps fill the exercise and move the figure`() {
         val guided = RestRoutine.entries.flatMap { it.strength }.distinct().filter { it.cadence != null }
-        assertEquals(mapOf("Superman" to 7, "Glute bridge" to 7, "Bird dog" to 8, "Dead bug" to 8), guided.associate { it.title to it.cadence!!.reps(30_000) })
+        assertEquals(mapOf("Superman" to 7, "Glute bridge" to 7), guided.associate { it.title to it.cadence!!.reps(30_000) })
         guided.forEach { ex ->
             val c = ex.cadence!!
             assertEquals(0, (30_000 - Cadence.LEAD_MS) % c.loopMs, "no rep is cut off")
@@ -114,13 +113,13 @@ class RestRoutineTest {
     }
 
     @Test fun `a day without push-ups`() {
-        val s = RoutineState(RestRoutine.B, emptyList())
+        val s = RoutineState(RestRoutine.A, emptyList())
         assertTrue(s.steps.none { it.exercise == RestRoutines.PUSH_UPS || it.durationMs == null })
-        assertEquals("Bird dog", s.step?.exercise?.title)
+        assertEquals("Superman", s.step?.exercise?.title)
         var end = s
         while (!end.finished) end = RestRoutines.advance(end)
         assertEquals(emptyList(), end.pushUpLog)
-        assertEquals(10, RestRoutines.minutes(RestRoutine.B, pushUps = false))
+        assertEquals(10, RestRoutines.minutes(RestRoutine.A, pushUps = false))
     }
 
     @Test fun `offered on rest days and after workouts, every other day`() {

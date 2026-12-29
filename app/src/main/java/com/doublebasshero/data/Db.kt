@@ -146,6 +146,8 @@ data class RestRoutineEntity(
     val routine: String,
     /** Push-ups per round, comma separated; empty = not counted. */
     val pushUps: String,
+    /** Seconds of plank per round, the same way. */
+    @ColumnInfo(defaultValue = "") val plank: String = "",
 )
 
 @Dao
@@ -262,7 +264,7 @@ abstract class DbhDatabase : RoomDatabase() {
     abstract fun dao(): TrainingDao
 
     companion object {
-        const val VERSION = 11
+        const val VERSION = 12
 
         /** v2: no-pedals mode. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -341,9 +343,16 @@ abstract class DbhDatabase : RoomDatabase() {
             }
         }
 
+        /** v12: seconds of plank held. */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE rest_routine ADD COLUMN plank TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): DbhDatabase =
             Room.databaseBuilder(context, DbhDatabase::class.java, "dbh.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .build()
     }
 }

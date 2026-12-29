@@ -51,7 +51,7 @@ class BackupTest {
         dao.saveSession(session(today.epoch(), SessionStatus.IN_PROGRESS))
         dao.saveOverride(WeekOverrideEntity(today.epoch() - 6, skipped = "${today.epoch() - 1}"))
         dao.addLevelEvent(LevelEventEntity(date = today.epoch() - 30, fromLevel = 3, toLevel = 4, trueBpm = 110))
-        dao.saveRestRoutine(RestRoutineEntity(today.epoch() - 4, "A", "3,3"))
+        dao.saveRestRoutine(RestRoutineEntity(today.epoch() - 4, "A", "3,3", "30,25"))
     }
 
     @Test fun `updating from version 9 keeps the data`() = runBlocking {

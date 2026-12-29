@@ -154,7 +154,8 @@ fun CalendarScreen(vm: AppViewModel) {
             }
             d.routineOn(sel)?.let { done ->
                 val reps = com.doublebasshero.engine.PushUps.decode(done.pushUps)
-                Body("${d.routineOf(done).title} done" + if (reps.isEmpty()) "." else " · push-ups ${reps.joinToString(" + ")}.", color = C.hybrid, size = 13.sp)
+                val held = com.doublebasshero.engine.PushUps.decode(done.plank)
+                Body("${d.routineOf(done).title} done" + (if (reps.isEmpty()) "" else " · push-ups ${reps.joinToString(" + ")}") + (if (held.isEmpty()) "" else " · plank ${held.joinToString(" + ")} s") + ".", color = C.hybrid, size = 13.sp)
             }
             info.session?.let { SessionRows(it) }
         }

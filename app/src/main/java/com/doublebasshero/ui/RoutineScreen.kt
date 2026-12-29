@@ -56,11 +56,13 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
         }
         if (done != null) {
             val reps = PushUps.decode(done.pushUps)
+            val held = PushUps.decode(done.plank)
             Hud("Full-body routine done", 24.sp, C.hybrid, italic = true)
             if (reps.isNotEmpty()) Body("Push-ups: ${reps.joinToString(" + ")}. Next time: ${d.pushUpTarget.joinToString(" + ")}.")
+            if (held.isNotEmpty()) Body("Plank: ${held.joinToString(" + ")} s. Next time: ${RestRoutines.ROUNDS} × ${d.plankTarget} s.")
             return@Card
         }
-        Hud("Full body · ~${RestRoutines.minutes(routine, pushUps.isNotEmpty())}′", 24.sp, italic = true)
+        Hud("Full body · ~${d.routineMinutes(d.today)}′", 24.sp, italic = true)
         if (offer == RoutineOffer.RECOVERY) {
             Body("You did it yesterday: today is for recovery." + if (pushUps.isEmpty()) " If you feel like it anyway, it skips the push-ups." else "", size = 13.sp)
             GhostButton("Start anyway", vm::startRoutine, Modifier.fillMaxWidth())
@@ -75,7 +77,7 @@ fun RoutineCard(vm: AppViewModel, d: AppData) {
                     HGap(12.dp)
                     Text(ex.title, color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(
-                        if (ex == RestRoutines.PUSH_UPS) pushUps.joinToString(" + ") else "${RestRoutines.ROUNDS} × ${RestRoutines.WORK_SEC} s",
+                        if (ex == RestRoutines.PUSH_UPS) pushUps.joinToString(" + ") else "${RestRoutines.ROUNDS} × ${if (ex == RestRoutines.PLANK) d.plankTarget else RestRoutines.WORK_SEC} s",
                         color = C.muted, fontSize = 13.sp,
                     )
                 }
@@ -97,11 +99,10 @@ fun RoutinePrompt(vm: AppViewModel, date: LocalDate) {
     val d = data ?: return
     var declined by remember { mutableStateOf(false) }
     if (declined || d.routineOffer(date, justFinished = true) != RoutineOffer.SUGGESTED) return
-    val pushUps = d.pushUpsOn(date)
     Card(border = C.hybrid) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Hud("${RestRoutines.minutes(d.nextRoutine, pushUps.isNotEmpty())} minutes of full body?", 24.sp, C.hybrid)
+                Hud("${d.routineMinutes(date)} minutes of full body?", 24.sp, C.hybrid)
                 Body("${d.nextRoutine.title}: light on the legs, then stretching.", size = 13.sp)
             }
             FigureView(d.nextRoutine.strength[1].figure, C.hybrid, Modifier.width(90.dp))
@@ -167,8 +168,10 @@ private fun RoutineRunning(vm: AppViewModel, s: LiveRoutine) {
                 }
                 if (work && step.exercise.switchSides) Hud(if (second) "Second side" else "First side", 24.sp, if (second) C.left else C.speed)
                 r.justCounted?.let { RepsRow("Push-ups done", r.pushUps.getValue(it)) { n -> c.correct(it, n) } }
+                r.justHeld?.let { RepsRow("Plank held, seconds", r.plank.getValue(it)) { n -> c.correctPlank(it, n) } }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (r.isPlank) GhostButton("I had to stop", { c.stopPlank() }, Modifier.fillMaxWidth())
                 if (r.isPushUps) PrimaryButton("Done", { c.done() }, color = C.hybrid)
                 else PrimaryButton(if (s.paused) "Resume" else "Pause", { c.setPaused(!s.paused) }, color = color)
             }
@@ -202,6 +205,12 @@ private fun RoutineDone(vm: AppViewModel, r: RoutineState) {
                 RepsRow("Round $round · target ${r.target[round - 1]}", reps) { vm.routine.correct(round, it) }
             }
         }
+        if (r.plank.isNotEmpty()) Card {
+            Label("Plank · seconds held")
+            r.plank.toSortedMap().forEach { (round, sec) ->
+                RepsRow("Round $round · target ${r.plankSec}", sec) { vm.routine.correctPlank(round, it) }
+            }
+        }
         PrimaryButton("Back to Today", { vm.leaveRoutine(count = false) }, color = C.hybrid)
     }
 }
@@ -210,8 +219,8 @@ private fun RoutineDone(vm: AppViewModel, r: RoutineState) {
 private fun RepsRow(title: String, reps: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Body(title, Modifier.weight(1f))
-        SquareButton("−", "One rep less") { onChange(reps - 1) }
+        SquareButton("−", "One less") { onChange(reps - 1) }
         Hud("$reps", 28.sp, modifier = Modifier.width(56.dp), align = TextAlign.Center)
-        SquareButton("+", "One rep more") { onChange(reps + 1) }
+        SquareButton("+", "One more") { onChange(reps + 1) }
     }
 }

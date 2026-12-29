@@ -42,6 +42,35 @@ class RestRoutineTest {
         assertEquals(emptyList(), PushUps.decode(""))
     }
 
+    @Test fun `the plank grows 5 seconds at a time up to a minute`() {
+        assertEquals(30, Planks.target(emptyList()))
+        assertEquals(35, Planks.target(listOf(listOf(30, 30))))
+        assertEquals(30, Planks.target(listOf(listOf(30, 22))), "missed once: the same again")
+        assertEquals(25, Planks.target(listOf(listOf(30, 22), listOf(25, 20))))
+        assertEquals(35, Planks.target(listOf(listOf(30, 22), listOf(30, 30))))
+        assertEquals(30, Planks.target(listOf(emptyList(), listOf(30))), "routine B, or incomplete")
+        assertEquals(55, Planks.target((0..4).map { listOf(30 + it * 5, 30 + it * 5) }))
+        assertEquals(60, Planks.target(List(20) { listOf(60, 60) }))
+        assertEquals(15, Planks.target(List(20) { listOf(0, 0) }))
+    }
+
+    @Test fun `the plank is timed, stopped and corrected`() {
+        var s = RoutineState(RestRoutine.A, listOf(3, 3), plankSec = 45)
+        assertEquals(listOf(45_000L, 45_000L), s.steps.filter { it.phase == RoutinePhase.WORK && it.exercise == RestRoutines.PLANK }.map { it.durationMs })
+        while (!s.isPlank) s = RestRoutines.advance(s)
+        val skipped = RestRoutines.advance(s, skip = true)
+        assertNull(skipped.justHeld)
+        s = RestRoutines.advance(s, heldSec = 31)
+        assertEquals(1, s.justHeld)
+        s = RestRoutines.correctPlank(s, 1, 25)
+        assertEquals(emptyList(), s.plankLog)
+        while (!s.isPlank) s = RestRoutines.advance(s)
+        s = RestRoutines.advance(s)
+        assertEquals(listOf(25, 45), s.plankLog)
+        assertEquals(s, RestRoutines.correctPlank(s, 3, 10))
+        assertEquals(12, RestRoutines.minutes(RestRoutine.A, plankSec = 60))
+    }
+
     @Test fun `push-ups are counted on Done and corrected during the rest`() {
         var s = RestRoutines.advance(RoutineState(RestRoutine.A, listOf(4, 3)))
         assertTrue(s.isPushUps)

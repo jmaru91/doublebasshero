@@ -277,14 +277,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val d = data.value ?: return
         val offer = d.routineOffer(d.today)
         if (live.value != null || (offer != RoutineOffer.SUGGESTED && offer != RoutineOffer.RECOVERY)) return
-        routine.start(d.nextRoutine, d.pushUpsOn(d.today), d.today)
+        routine.start(d.nextRoutine, d.pushUpsOn(d.today), d.plankTarget, d.today)
     }
 
     /** From the summary of a session, on that session's day (it may have ended after midnight). */
     fun startRoutineAfter(date: LocalDate) {
         val d = data.value ?: return
         finishSummary()
-        if (d.routineOn(date) == null) routine.start(d.nextRoutine, d.pushUpsOn(date), date)
+        if (d.routineOn(date) == null) routine.start(d.nextRoutine, d.pushUpsOn(date), d.plankTarget, date)
     }
 
     /** [count]: stopped early, but it counts as done. A finished routine is already saved. */

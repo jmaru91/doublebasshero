@@ -9,6 +9,7 @@ import com.doublebasshero.engine.Levels
 import com.doublebasshero.engine.NotificationDay
 import com.doublebasshero.engine.NotificationPrefs
 import com.doublebasshero.engine.NotificationType
+import com.doublebasshero.engine.Planks
 import com.doublebasshero.engine.PushUps
 import com.doublebasshero.engine.Ramp
 import com.doublebasshero.engine.RestRoutine
@@ -125,7 +126,13 @@ data class AppData(
     /** Push-ups per round for the next routine. */
     val pushUpTarget: List<Int> get() = PushUps.target(restRoutines.map { PushUps.decode(it.pushUps) })
 
-    /** The same, or empty the day after push-ups: they need a day of rest. */
+    /** Seconds of plank per round for the next routine that has it. */
+    val plankTarget: Int get() = Planks.target(restRoutines.map { PushUps.decode(it.plank) })
+
+    /** Estimated length of the next routine on [date]. */
+    fun routineMinutes(date: LocalDate): Int = RestRoutines.minutes(nextRoutine, pushUpsOn(date).isNotEmpty(), plankTarget)
+
+    /** The same as [pushUpTarget], or empty the day after push-ups: they need a day of rest. */
     fun pushUpsOn(date: LocalDate): List<Int> = if (routineOn(date.minusDays(1))?.pushUps.isNullOrEmpty()) pushUpTarget else emptyList()
 
     /** How the full-body routine is offered on [date] (§3.15). [justFinished]: its session is over but maybe not stored yet. */
@@ -305,8 +312,8 @@ class Repository(private val dao: TrainingDao) {
 
     // ---------- rest-day routine (§3.15) ----------
 
-    suspend fun saveRestRoutine(date: LocalDate, routine: RestRoutine, pushUps: List<Int>) =
-        dao.saveRestRoutine(RestRoutineEntity(date.epoch(), routine.name, PushUps.encode(pushUps)))
+    suspend fun saveRestRoutine(date: LocalDate, routine: RestRoutine, pushUps: List<Int>, plank: List<Int>) =
+        dao.saveRestRoutine(RestRoutineEntity(date.epoch(), routine.name, PushUps.encode(pushUps), PushUps.encode(plank)))
 
     // ---------- backup ----------
 
@@ -435,7 +442,7 @@ class Repository(private val dao: TrainingDao) {
             cycleStarts = cycleStarts,
             deloadRest = info.restWeek,
             hardWeeks = data.calendar.profile.cycle.hardWeeks(date),
-            routineMinutes = if (data.routineOffer(date) == RoutineOffer.SUGGESTED) RestRoutines.minutes(data.nextRoutine) else null,
+            routineMinutes = if (data.routineOffer(date) == RoutineOffer.SUGGESTED) data.routineMinutes(date) else null,
         )
     }
 }

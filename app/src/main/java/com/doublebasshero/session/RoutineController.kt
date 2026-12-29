@@ -47,9 +47,9 @@ class RoutineController(
     private var ticker: Job? = null
     private var lastTick = 0L
 
-    fun start(routine: RestRoutine, target: List<Int>, date: LocalDate) {
+    fun start(routine: RestRoutine, target: List<Int>, plankSec: Int, date: LocalDate) {
         if (_state.value != null) return
-        _state.value = LiveRoutine(date, RoutineState(routine, target))
+        _state.value = LiveRoutine(date, RoutineState(routine, target, plankSec))
         audio.start()
         announce()
         lastTick = SystemClock.elapsedRealtime()
@@ -74,7 +74,7 @@ class RoutineController(
             when (step.phase) {
                 RoutinePhase.READY -> "Get ready. ${step.exercise.title}."
                 RoutinePhase.REST -> "Rest. Next: ${step.exercise.title}."
-                RoutinePhase.WORK -> step.exercise.title + if (r.isPushUps) ". ${r.target[step.round - 1]} reps." else "."
+                RoutinePhase.WORK -> step.exercise.title + (if (r.isPushUps) ". ${r.target[step.round - 1]} reps." else if (r.isPlank) ". ${r.plankSec} seconds." else ".")
             },
         )
     }
@@ -110,10 +110,10 @@ class RoutineController(
         _state.value = s.copy(elapsedMs = elapsed)
     }
 
-    private fun next(skip: Boolean) {
+    private fun next(skip: Boolean, heldSec: Int? = null) {
         val s = _state.value ?: return
         if (s.runner.finished) return
-        val r = RestRoutines.advance(s.runner, skip)
+        val r = RestRoutines.advance(s.runner, skip, heldSec)
         _state.value = s.copy(runner = r, elapsedMs = 0, paused = false)
         audio.chime()
         announce()
@@ -128,6 +128,18 @@ class RoutineController(
 
     fun skip() = next(skip = true)
 
+    /** The plank gave out before its time: counts the seconds held. */
+    fun stopPlank() {
+        val s = _state.value ?: return
+        if (s.runner.isPlank) next(skip = false, heldSec = (s.elapsedMs / 1000).toInt())
+    }
+
+    fun correctPlank(round: Int, sec: Int) {
+        val s = _state.value ?: return
+        _state.value = s.copy(runner = RestRoutines.correctPlank(s.runner, round, sec))
+        if (s.runner.finished) save()
+    }
+
     fun correct(round: Int, reps: Int) {
         val s = _state.value ?: return
         _state.value = s.copy(runner = RestRoutines.correct(s.runner, round, reps))
@@ -141,7 +153,7 @@ class RoutineController(
 
     private fun save() {
         val s = _state.value ?: return
-        scope.launch { repo.saveRestRoutine(s.date, s.runner.routine, s.runner.pushUpLog) }
+        scope.launch { repo.saveRestRoutine(s.date, s.runner.routine, s.runner.pushUpLog, s.runner.plankLog) }
     }
 
     /** Stops the routine; [count]: it still counts as done (from the end of the first round). */

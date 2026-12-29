@@ -188,6 +188,7 @@ private val guideSections = listOf(
         Body("Two rounds of push-ups, a back exercise, a core exercise and glute bridges: 30 seconds of work, 15 of rest. Then five stretches, a minute each: 30 seconds per side, or both sides at once for the butterfly. Routines A and B take turns.")
         Body("Superman, glute bridge, bird dog and dead bug are guided: a high note and the voice tell you when to contract, a low note when to release. With voice prompts off you still hear the notes.")
         Body("Push-ups have no timer: tap Done, then correct the number if you did more or fewer. Reach both rounds and next time there's one rep more; miss twice in a row and it drops by one.")
+        Body("The plank starts at 30 seconds. Hold both rounds and next time it is 5 seconds longer, up to a minute. If you can't, tap \"I had to stop\": the time stays the same, and after two in a row it drops by 5 seconds.")
         Example("You start at 3 + 3. Next time 4 + 3, then 4 + 4.")
     },
     Section("A session", C.hybrid) {

@@ -76,7 +76,6 @@ fun WeekScreen(data: AppData, store: Store, today: LocalDate) {
                     }
                 }
             }
-            SessionGuide()
             // Before week 1 there is nothing to lighten.
             if (offset >= 0 && monday >= data.program.start) {
                 val light = data.program.isLight(monday)
@@ -86,6 +85,7 @@ fun WeekScreen(data: AppData, store: Store, today: LocalDate) {
             if (monday.toEpochDay() in data.weekChanges && offset >= 0) {
                 GhostButton("Back to the usual week", { store.update { it.copy(weekChanges = it.weekChanges - monday.toEpochDay()) } }, Modifier.fillMaxWidth())
             }
+            SessionGuide()
         }
         moving?.let { k ->
             Modal({ moving = null }) {

@@ -70,6 +70,7 @@ fun OnboardingScreen(store: Store, today: LocalDate, askNotifications: () -> Uni
             FeetDays(rest) { rest = it }
             WeekStrip(WeekPlanner.recommend(rest.toSet()), rest.toSet())
         }
+        SessionGuide()
         Card {
             Label("What you have")
             GearPicker(bag) { bag = it }

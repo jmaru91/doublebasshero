@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -116,6 +120,9 @@ private fun SessionCard(plan: SessionPlan, feetToo: Boolean, onStart: () -> Unit
             Body("${plan.kind.aim} · ${(plan.millis + 30_000) / 60_000} min", color = C.muted)
         }
     }
+    var explain by rememberSaveable(plan.kind) { mutableStateOf(false) }
+    if (explain) GuideText(plan.kind, plan.phase)
+    GhostButton(if (explain) "Close" else "What is this session?", { explain = !explain }, Modifier.fillMaxWidth())
     val gear = plan.blocks.map { it.gear }.filter { it != Gear.HANDS }.distinct()
     Body("Get ready: " + (gear.map { it.sticks.title } + gear.map { it.pad.title }).distinct().joinToString(", ").lowercase() + ".")
     if (feetToo) Body("Feet today too? Hands first.", color = C.muted, size = 13.sp)

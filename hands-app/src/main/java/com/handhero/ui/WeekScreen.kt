@@ -76,6 +76,7 @@ fun WeekScreen(data: AppData, store: Store, today: LocalDate) {
                     }
                 }
             }
+            SessionGuide()
             // Before week 1 there is nothing to lighten.
             if (offset >= 0 && monday >= data.program.start) {
                 val light = data.program.isLight(monday)

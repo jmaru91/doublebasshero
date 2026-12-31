@@ -85,7 +85,7 @@ press("Build my plan"); shot("02-today"); see("The test")
 for i, t in enumerate(["Week", "Progress", "Extra", "Settings"]):
     press(t, scroll=False); shot(f"0{i + 3}-{t.lower()}")
 press("Week", scroll=False)
-press("Read"); see("From week 4"); shot("07a-guide")
+press("Read"); see("the wrist throws"); shot("07a-guide")
 adb("shell", "input", "swipe", str(W // 2), str(int(H * .3)), str(W // 2), str(int(H * .9)), "300")
 adb("shell", "input", "swipe", str(W // 2), str(int(H * .3)), str(W // 2), str(int(H * .9)), "300")
 time.sleep(1)

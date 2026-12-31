@@ -30,7 +30,7 @@ The progression rule, the 20 BPM drop and the deload format are ours, not the co
 
 ## Builds
 
-`.github/workflows/hands.yml` runs on every push to `hands-app`: tests, a check that Double Bass Hero still builds, then the APK, under the run's *Artifacts*.
+`.github/workflows/hands.yml` runs on every push to `hands-app`: tests, a check that Double Bass Hero still builds, then the APK, under the run's *Artifacts*. A second job installs that APK on an Android 14 emulator and walks through it (`hands-app/smoke.py`): setup, tabs, test, a session with the screen off, recovery after a kill. Its screenshots are in the artifacts too.
 
 ### Signing key, once
 

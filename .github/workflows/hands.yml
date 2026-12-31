@@ -72,7 +72,10 @@ jobs:
           name: hand-hero-${{ github.run_number }}
           path: apk
       - name: Emulator
+        timeout-minutes: 8
         run: |
+          # avdmanager and the emulator must agree on where the device lives.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -80,7 +83,7 @@ jobs:
           yes | "$SDK/sdkmanager" "$IMG" emulator platform-tools > /dev/null
           echo no | "$SDK/avdmanager" create avd -n phone -k "$IMG" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          timeout 150 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail -40 emulator.log; exit 1; }
           for i in $(seq 1 90); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && exit 0; sleep 3; done
           tail -20 emulator.log; exit 1
       - name: Walk through the app

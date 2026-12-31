@@ -52,6 +52,8 @@ app/      Android app (Kotlin, Jetpack Compose, Room).
   session/  Session controller and foreground service (lock screen, headset).
   notify/   Reminder scheduling and notification channels.
   ui/       Compose screens.
+hands-engine/, hands-app/
+          Hand Hero, the hands-only sister app. See docs/HANDS.md.
 docs/     DESIGN.md (training rules and screens) and PLAN.md (implementation status).
 ```
 

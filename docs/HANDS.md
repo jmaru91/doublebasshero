@@ -1,0 +1,52 @@
+# Hand Hero
+
+The hands-only sister app of Double Bass Hero: 30 minutes, four days a week. It installs next to it (`com.handhero`) and shares no data with it.
+
+The method follows Kevin Paradis' *Full Hand Technique Course*. Texts are our own; nothing is copied from the course.
+
+## Rules
+
+| Session | Weeks 1–3 | From week 5 |
+|---|---|---|
+| A. Open / close | quarters to 8ths, hands apart (ch. 14) | wrist and open/close sound the same (ch. 21) |
+| B. Singles | starters 1 and 2 (ch. 8) | single stroke builder (ch. 18) |
+| C. Pyramid | 8ths, 12ths, 16ths (ch. 15) | alternated pyramid (ch. 17) |
+| D. Endurance | starter 3 (ch. 9) | five-minute runs (ch. 32) |
+
+- **Cycle:** 3 hard weeks, 1 deload, repeating. Deload sessions keep the warm-up, the two slowest tempos and the slow ending, unrated. The test comes back in every second deload. After week 8 the second set of exercises goes on.
+- **Week:** D goes on a day off for the feet, A never the day after D.
+- **Tempos:** all rated tempos Clean and not tense in two complete sessions in a row → +5 BPM each. Broken → −5 for that tempo. Anything else holds. The alternated pyramid clicks at half speed, so it moves by 3.
+- **Pain:** ends the session, nothing goes up.
+- **Gear:** tempos are kept per mix of sticks and pad. The no-rebound pad starts 20 BPM lower (10 for the alternated pyramid). Missing gear is replaced.
+- **Doubles or paradiddles below 180** in the test take the second tempo of session C.
+- **Test:** 8 bars, +10 BPM while clean; the last clean tempo counts. If the first one fails it goes down instead.
+
+The progression rule, the 20 BPM drop and the deload format are ours, not the course's.
+
+## Code
+
+- `hands-engine/`: all the rules, plain Kotlin, tested in `EngineTest`.
+- `hands-app/`: the Android app. The metronome, the voice, the service and the look come from `app/`. Data is one JSON file (`data/Store.kt`).
+
+## Builds
+
+`.github/workflows/hands.yml` runs on every push to `hands-app`: tests, a check that Double Bass Hero still builds, then the APK, under the run's *Artifacts*.
+
+### Signing key, once
+
+Android only installs an update signed with the same key. On a computer with Java:
+
+```bash
+keytool -genkeypair -v -keystore hands.jks -alias hands -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 hands.jks > hands.txt      # macOS: base64 -i hands.jks -o hands.txt
+```
+
+Then in the repository, Settings → Secrets and variables → Actions → New repository secret:
+
+| Name | Value |
+|---|---|
+| `HANDS_KEYSTORE_BASE64` | the content of `hands.txt` |
+| `HANDS_KEYSTORE_PASSWORD` | the password you chose |
+| `HANDS_KEY_ALIAS` | `hands` |
+
+Keep `hands.jks` and its password somewhere safe, never in the repository, and delete `hands.txt`.

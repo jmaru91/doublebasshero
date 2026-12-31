@@ -14,3 +14,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DoubleBassHero"
 include(":engine", ":app")
+
+// Hand Hero, the hands-only sister app
+include(":hands-engine", ":hands-app")

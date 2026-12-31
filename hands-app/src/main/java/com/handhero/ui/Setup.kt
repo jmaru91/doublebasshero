@@ -87,7 +87,7 @@ fun OnboardingScreen(store: Store, today: LocalDate, askNotifications: () -> Uni
             val cycle = Cycle(start).moveDeload(start, deload)
             store.update {
                 it.copy(
-                    onboarded = true, feetRest = rest, week = WeekPlanner.encode(WeekPlanner.recommend(rest.toSet())), bag = bag, leftHanded = left,
+                    onboarded = true, startedOn = today.toEpochDay(), feetRest = rest, week = WeekPlanner.encode(WeekPlanner.recommend(rest.toSet())), bag = bag, leftHanded = left,
                     cycleStart = cycle.start.toEpochDay(), cycleNumber = cycle.number, movedDeload = cycle.movedDeload?.toEpochDay(),
                 )
             }

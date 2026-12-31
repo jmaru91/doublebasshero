@@ -70,7 +70,7 @@ fun WeekScreen(data: AppData, store: Store, today: LocalDate) {
                         }
                         when {
                             log != null -> Chip(if (log.complete) "Done" else "Partial", if (log.complete) C.hybrid else C.endurance)
-                            k != null && date < today -> Chip("Missed", C.restTile, C.endurance)
+                            k != null && date < today && date.toEpochDay() >= data.startedOn -> Chip("Missed", C.restTile, C.endurance)
                             movable -> Text("Move", color = C.speedSoft, fontSize = 14.sp)
                         }
                     }

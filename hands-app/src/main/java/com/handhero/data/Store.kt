@@ -48,6 +48,8 @@ data class LiveSnapshot(val plan: SessionPlan, val index: Int, val results: Map<
 @Serializable
 data class AppData(
     val onboarded: Boolean = false,
+    /** The day the plan was made: nothing before it counts as missed. */
+    val startedOn: Long = 0,
     val feetRest: List<Int> = listOf(0, 4),
     val week: String = WeekPlanner.encode(WeekPlanner.recommend(setOf(0, 4))),
     /** Single weeks changed by hand: Monday (epoch day) → plan. */

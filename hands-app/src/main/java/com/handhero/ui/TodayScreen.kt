@@ -24,6 +24,7 @@ import java.time.LocalDate
 fun weekLabel(data: AppData, date: LocalDate): String {
     val c = data.cycle
     return when {
+        date.weekStart() < c.start -> "Week 1 starts Monday ${c.start.short()}"
         c.isTestWeek(date) -> "Deload week and test"
         c.isDeload(date) -> "Deload week"
         else -> "Week ${c.weekIndex(date)} of ${c.hardWeeks(date)}"
@@ -72,6 +73,7 @@ fun TodayScreen(data: AppData, store: Store, session: SessionController, today: 
         }
     }
     val open = week.filterKeys { it != today.dayIndex() }.filterValues { it !in done }
+    fun missed(d: Int) = d < today.dayIndex() && today.weekStart().plusDays(d.toLong()).toEpochDay() >= data.startedOn
     if (open.isNotEmpty()) Card {
         Label("Still to do this week")
         open.forEach { (d, k) ->
@@ -80,7 +82,7 @@ fun TodayScreen(data: AppData, store: Store, session: SessionController, today: 
                 HGap(12.dp)
                 Column(Modifier.weight(1f)) {
                     Text(k.title, color = C.text, fontSize = 16.sp)
-                    Text(DAYS[d] + if (d < today.dayIndex()) ", missed" else "", color = if (d < today.dayIndex()) C.endurance else C.muted, fontSize = 13.sp)
+                    Text(DAYS[d] + if (missed(d)) ", missed" else "", color = if (missed(d)) C.endurance else C.muted, fontSize = 13.sp)
                 }
                 GhostButton("Do it now", { session.start(data.build(k, today), today) })
             }

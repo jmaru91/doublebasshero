@@ -2,8 +2,9 @@ package com.handhero.data
 
 import com.handhero.engine.Bag
 import com.handhero.engine.BlockResult
-import com.handhero.engine.Cycle
 import com.handhero.engine.Kind
+import com.handhero.engine.LightWeek
+import com.handhero.engine.Program
 import com.handhero.engine.Progress
 import com.handhero.engine.Progression
 import com.handhero.engine.Rating
@@ -32,11 +33,13 @@ data class SessionLog(
     val date: Long,
     val kind: Kind,
     val phase: Int,
-    val deload: Boolean,
+    val light: Boolean,
     val complete: Boolean,
     val pain: Boolean,
     val blocks: List<BlockLog>,
-)
+) {
+    val strained: Boolean get() = pain || blocks.any { it.tense || it.rating == Rating.BROKEN }
+}
 
 @Serializable
 data class TestLog(val date: Long, val result: TestResult)
@@ -58,27 +61,40 @@ data class AppData(
     val leftHanded: Boolean = false,
     val voice: Boolean = true,
     val subdivisions: Boolean = false,
-    val cycleStart: Long = 0,
-    val cycleNumber: Int = 1,
-    val movedDeload: Long? = null,
+    val programStart: Long = 0,
+    /** Mondays of the weeks made light. */
+    val lightWeeks: List<Long> = emptyList(),
+    /** Sessions in the history when a light week was last offered and answered. */
+    val lightAnsweredAt: Int = 0,
     val tests: List<TestLog> = emptyList(),
     val progress: Progress = Progress(),
     val history: List<SessionLog> = emptyList(),
     val live: LiveSnapshot? = null,
 ) {
-    val cycle: Cycle get() = Cycle(LocalDate.ofEpochDay(cycleStart), cycleNumber, movedDeload?.let { LocalDate.ofEpochDay(it) })
+    val program: Program get() = Program(LocalDate.ofEpochDay(programStart), lightWeeks.map { LocalDate.ofEpochDay(it) }.toSet())
     val test: TestResult get() = tests.lastOrNull()?.result ?: TestResult.DEFAULT
 
     fun weekPlan(date: LocalDate): Map<Int, Kind> = WeekPlanner.decode(weekChanges[date.weekStart().toEpochDay()] ?: week)
 
     fun build(kind: Kind, date: LocalDate): SessionPlan =
-        SessionBuilder.build(kind, cycle.phase(date), cycle.isDeload(date), test, progress, bag, leftHanded)
+        SessionBuilder.build(kind, program.phase(date), program.isLight(date), test, progress, bag, leftHanded)
 
     private fun inWeek(day: Long, date: LocalDate): Boolean = LocalDate.ofEpochDay(day).weekStart() == date.weekStart()
     fun doneInWeek(date: LocalDate): Map<Kind, SessionLog> = history.filter { inWeek(it.date, date) }.associateBy { it.kind }
 
-    /** The first test, and the one of every second deload, until it is done. */
-    fun testDue(date: LocalDate): Boolean = tests.isEmpty() || cycle.isTestWeek(date) && tests.none { inWeek(it.date, date) }
+    /** The first test, and the one every six weeks, until it is done. Never in a light week. */
+    fun testDue(date: LocalDate): Boolean = tests.isEmpty() ||
+        !program.isLight(date) && program.latestTestWeek(date)?.let { w -> tests.none { it.date >= w.toEpochDay() } } == true
+
+    /** The week to offer as light, after three strained sessions since the last answer. */
+    fun lightOffer(today: LocalDate): LocalDate? = LightWeek.target(today).takeIf { w ->
+        LightWeek.suggest(history.drop(lightAnsweredAt).filter { !it.light }.map { it.strained }) && !program.isLight(today) && !program.isLight(w)
+    }
+
+    fun withLight(week: LocalDate, on: Boolean): AppData {
+        val monday = week.weekStart().toEpochDay()
+        return copy(lightWeeks = if (on) (lightWeeks + monday).distinct() else lightWeeks - monday, lightAnsweredAt = history.size)
+    }
 }
 
 /** All the app's data in one small JSON file, replaced as a whole on every change. */
@@ -121,7 +137,7 @@ class Store(dir: File, private val scope: CoroutineScope) {
     fun finish(plan: SessionPlan, results: Map<Int, BlockResult>, blocksDone: Int, pain: Boolean, date: LocalDate) = update { d ->
         if (blocksDone == 0 && !pain) return@update d.copy(live = null)
         val log = SessionLog(
-            date.toEpochDay(), plan.kind, plan.phase, plan.deload,
+            date.toEpochDay(), plan.kind, plan.phase, plan.light,
             complete = blocksDone >= plan.blocks.size, pain = pain,
             blocks = plan.blocks.take(blocksDone).withIndex().filter { it.value.track != null }.map { (i, b) ->
                 BlockLog(b.title, b.bpm, b.gear.title, results[i]?.rating, results[i]?.tense == true)

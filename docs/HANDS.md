@@ -6,14 +6,15 @@ The method follows Kevin Paradis' *Full Hand Technique Course*. Texts are our ow
 
 ## Rules
 
-| Session | Weeks 1–3 | From week 5 |
+| Session | Weeks 1–3 | From week 4 |
 |---|---|---|
 | A. Open / close | quarters to 8ths, hands apart (ch. 14) | wrist and open/close sound the same (ch. 21) |
 | B. Singles | starters 1 and 2 (ch. 8) | single stroke builder (ch. 18) |
 | C. Pyramid | 8ths, 12ths, 16ths (ch. 15) | alternated pyramid (ch. 17) |
 | D. Endurance | starter 3 (ch. 9) | five-minute runs (ch. 32) |
 
-- **Cycle:** 3 hard weeks, 1 deload, repeating. Deload sessions keep the warm-up, the two slowest tempos and the slow ending, unrated. The test comes back in every second deload. After week 8 the second set of exercises goes on.
+- **Program:** weeks 1–3 with the base exercises, then the harder ones, which go on until new material is added. The test comes back every six weeks (7, 13…) and stays due until it is done.
+- **Light week:** never scheduled. The player asks for one from the Week tab, or accepts the offer after three sessions in a row with tension, a broken tempo or pain. It keeps the warm-up, the two slowest tempos and the slow ending, unrated, and puts the program off by a week.
 - **Week:** D goes on a day off for the feet, A never the day after D.
 - **Tempos:** all rated tempos Clean and not tense in two complete sessions in a row → +5 BPM each. Broken → −5 for that tempo. Anything else holds. The alternated pyramid clicks at half speed, so it moves by 3.
 - **Pain:** ends the session, nothing goes up.
@@ -21,7 +22,7 @@ The method follows Kevin Paradis' *Full Hand Technique Course*. Texts are our ow
 - **Doubles or paradiddles below 180** in the test take the second tempo of session C.
 - **Test:** 8 bars, +10 BPM while clean; the last clean tempo counts. If the first one fails it goes down instead.
 
-The progression rule, the 20 BPM drop and the deload format are ours, not the course's.
+The progression rule, the 20 BPM drop and the light week are ours, not the course's.
 
 ## Code
 

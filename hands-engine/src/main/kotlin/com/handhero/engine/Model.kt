@@ -130,7 +130,7 @@ data class Block(
 }
 
 @Serializable
-data class SessionPlan(val kind: Kind, val phase: Int, val deload: Boolean, val blocks: List<Block>) {
+data class SessionPlan(val kind: Kind, val phase: Int, val light: Boolean, val blocks: List<Block>) {
     /** Pause before block [i]; longer when sticks or pad change. */
     fun changeSeconds(i: Int): Int = when {
         i <= 0 -> 0

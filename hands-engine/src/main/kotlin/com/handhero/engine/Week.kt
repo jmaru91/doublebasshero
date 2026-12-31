@@ -65,45 +65,42 @@ object WeekPlanner {
 }
 
 /**
- * 3 hard weeks + 1 deload, repeating from [start] (a Monday). [number] counts the cycles.
- * The current cycle's deload can be moved to match the one of Double Bass Hero.
+ * The program from [start] (a Monday): weeks 1–3 with the base exercises, then the harder
+ * ones, and a test every six weeks. There is no fixed deload. A week made light on request,
+ * listed in [light] by its Monday, doesn't count: the program goes on after it.
  */
-data class Cycle(val start: LocalDate, val number: Int = 1, val movedDeload: LocalDate? = null) {
-    val usualDeload: LocalDate get() = start.plusWeeks(HARD_WEEKS)
-    val deload: LocalDate get() = movedDeload ?: usualDeload
+data class Program(val start: LocalDate, val light: Set<LocalDate> = emptySet()) {
+    fun isLight(date: LocalDate): Boolean = date.weekStart() in light
 
-    fun at(date: LocalDate): Cycle {
-        val week = date.weekStart()
-        if (week <= deload) return this
-        val next = deload.plusWeeks(1)
-        val n = ChronoUnit.WEEKS.between(next, week) / (HARD_WEEKS + 1)
-        return Cycle(next.plusWeeks(n * (HARD_WEEKS + 1)), number + 1 + n.toInt())
+    /** 1 = the first week. A light week has the number of the one it puts off. */
+    fun week(date: LocalDate): Int {
+        val monday = date.weekStart()
+        val weeks = ChronoUnit.WEEKS.between(start, monday).toInt()
+        return (weeks - light.count { it >= start && it < monday }).coerceAtLeast(0) + 1
     }
 
-    fun isDeload(date: LocalDate): Boolean = at(date).deload == date.weekStart()
+    fun phase(date: LocalDate): Int = if (week(date) <= BASE_WEEKS) SessionBuilder.PHASE_ONE else SessionBuilder.PHASE_TWO
 
-    /** 1 in the first cycle, 2 from then on. */
-    fun phase(date: LocalDate): Int = if (at(date).number == 1) SessionBuilder.PHASE_ONE else SessionBuilder.PHASE_TWO
+    /** Weeks 7, 13, 19… */
+    fun isTestWeek(date: LocalDate): Boolean = !isLight(date) && week(date).let { it > 1 && (it - 1) % TEST_EVERY == 0 }
 
-    /** 1 = first week of the cycle. */
-    fun weekIndex(date: LocalDate): Int =
-        ChronoUnit.WEEKS.between(at(date).start, date.weekStart()).toInt().coerceAtLeast(0) + 1
-
-    fun hardWeeks(date: LocalDate): Int = at(date).let { ChronoUnit.WEEKS.between(it.start, it.deload).toInt() }
-
-    /** The test comes back in the second deload, then in every other one. */
-    fun isTestWeek(date: LocalDate): Boolean = isDeload(date) && at(date).number % 2 == 0
-
-    fun moveRange(today: LocalDate): ClosedRange<LocalDate> = today.weekStart()..at(today).usualDeload.plusWeeks(MAX_DELAY_WEEKS)
-
-    fun moveDeload(today: LocalDate, to: LocalDate): Cycle {
-        val c = at(today)
-        val week = to.weekStart().coerceIn(moveRange(today))
-        return Cycle(c.start, c.number, week.takeIf { it != c.usualDeload })
-    }
+    /** Monday of the latest test week up to [date]. A test not done then stays due. */
+    fun latestTestWeek(date: LocalDate): LocalDate? =
+        generateSequence(date.weekStart()) { it.minusWeeks(1) }.takeWhile { it > start }.firstOrNull { isTestWeek(it) }
 
     companion object {
-        const val HARD_WEEKS = 3L
-        const val MAX_DELAY_WEEKS = 2L
+        const val BASE_WEEKS = 3
+        const val TEST_EVERY = 6
     }
+}
+
+/** When to offer a light week: three hard sessions in a row with tension, a broken tempo or pain. */
+object LightWeek {
+    const val IN_A_ROW = 3
+
+    /** [strained]: one entry per rated session, oldest first. */
+    fun suggest(strained: List<Boolean>): Boolean = strained.size >= IN_A_ROW && strained.takeLast(IN_A_ROW).all { it }
+
+    /** Up to Wednesday the current week, later the next one. */
+    fun target(today: LocalDate): LocalDate = today.weekStart().plusWeeks(if (today.dayIndex() <= 2) 0 else 1)
 }

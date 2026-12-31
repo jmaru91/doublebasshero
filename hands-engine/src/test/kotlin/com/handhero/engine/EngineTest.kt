@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 
 class EngineTest {
     private val test = TestResult.DEFAULT
-    private fun build(k: Kind, phase: Int, deload: Boolean = false, t: TestResult = test, p: Progress = Progress(), bag: Bag = Bag()) =
-        SessionBuilder.build(k, phase, deload, t, p, bag)
+    private fun build(k: Kind, phase: Int, light: Boolean = false, t: TestResult = test, p: Progress = Progress(), bag: Bag = Bag()) =
+        SessionBuilder.build(k, phase, light, t, p, bag)
 
     private val slowLate = listOf(0.6, 1.0, 1.2, 1.4).map { test.copy(singles = (200 * it).toInt(), leftOpenClose = (165 * it).toInt()) }
 
@@ -22,9 +22,9 @@ class EngineTest {
         }
     }
 
-    @Test fun `deload sessions are shorter and not rated`() {
+    @Test fun `light sessions are shorter and not rated`() {
         for (k in Kind.entries) for (phase in 1..2) {
-            val p = build(k, phase, deload = true)
+            val p = build(k, phase, light = true)
             assertTrue(p.millis < build(k, phase).millis * 0.75, "$k$phase")
             assertTrue(p.blocks.none { it.rated })
         }
@@ -128,8 +128,8 @@ class EngineTest {
         assertEquals(140, q.bpmFor("B1-0", Gear.HEAVY, 140))
     }
 
-    @Test fun `a deload changes nothing, a retest only raises`() {
-        val d = build(Kind.B, 1, deload = true)
+    @Test fun `a light week changes nothing, a retest only raises`() {
+        val d = build(Kind.B, 1, light = true)
         assertEquals(Progress(), Progression.apply(Progress(), d, mapOf(1 to BlockResult(Rating.BROKEN)), false))
         val p = Progress(mapOf("B1-0@NR" to 150, "B1-1@NR" to 150, "C1-0@ND" to 100))
         val r = Progression.retest(p, test.copy(singles = 200))
@@ -157,17 +157,36 @@ class EngineTest {
         assertEquals(mapOf(0 to Kind.D, 2 to Kind.A, 3 to Kind.B, 6 to Kind.C), WeekPlanner.move(w, Kind.B, 3))
     }
 
-    @Test fun `eight weeks - deload in 4 and 8, test in 8`() {
+    @Test fun `no fixed light - harder exercises from week 4, test in week 7 and 13`() {
         val mon = LocalDate.of(2027, 1, 4)
-        val c = Cycle(mon)
-        val w = (0L..11L).map { mon.plusWeeks(it).plusDays(2) }
-        assertEquals(listOf(4, 8, 12), w.indices.filter { c.isDeload(w[it]) }.map { it + 1 })
-        assertEquals(listOf(8), w.indices.filter { c.isTestWeek(w[it]) }.map { it + 1 })
-        assertEquals(listOf(1, 1, 1, 1, 2, 2, 2, 2, 2), w.take(9).map { c.phase(it) })
-        val moved = c.moveDeload(w[0], mon.plusWeeks(2))
-        assertEquals(listOf(3, 7, 11), w.indices.filter { moved.isDeload(w[it]) }.map { it + 1 })
-        assertEquals(2, moved.phase(w[3]))
-        assertEquals(mon.plusWeeks(5), c.moveDeload(w[0], mon.plusWeeks(9)).deload)
+        val p = Program(mon)
+        val w = (0L..12L).map { mon.plusWeeks(it).plusDays(2) }
+        assertEquals((1..13).toList(), w.map { p.week(it) })
+        assertEquals(listOf(1, 1, 1) + List(10) { 2 }, w.map { p.phase(it) })
+        assertEquals(listOf(7, 13), w.filter { p.isTestWeek(it) }.map { p.week(it) })
+        assertTrue(w.none { p.isLight(it) })
+        assertEquals(1, p.week(mon.minusDays(3)))
+        assertNull(p.latestTestWeek(w[5]))
+        assertEquals(mon.plusWeeks(6), p.latestTestWeek(w[8]))
+    }
+
+    @Test fun `a light week puts the program off by one`() {
+        val mon = LocalDate.of(2027, 1, 4)
+        val p = Program(mon, setOf(mon.plusWeeks(2), mon.plusWeeks(7)))
+        val w = (0L..8L).map { mon.plusWeeks(it).plusDays(4) }
+        assertEquals(listOf(1, 2, 3, 3, 4, 5, 6, 7, 7), w.map { p.week(it) })
+        assertEquals(listOf(2, 7), w.indices.filter { p.isLight(w[it]) })
+        assertEquals(listOf(8), w.indices.filter { p.isTestWeek(w[it]) })
+    }
+
+    @Test fun `a light week is offered after three strained sessions in a row`() {
+        assertFalse(LightWeek.suggest(listOf(true, true)))
+        assertFalse(LightWeek.suggest(listOf(true, true, false)))
+        assertFalse(LightWeek.suggest(listOf(true, false, true, true)))
+        assertTrue(LightWeek.suggest(listOf(false, true, true, true)))
+        val wed = LocalDate.of(2027, 1, 6)
+        assertEquals(LocalDate.of(2027, 1, 4), LightWeek.target(wed))
+        assertEquals(LocalDate.of(2027, 1, 11), LightWeek.target(wed.plusDays(1)))
     }
 
     @Test fun `the test climbs, stops at the first miss, and goes down when the start is too fast`() {

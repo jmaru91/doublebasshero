@@ -22,12 +22,12 @@ import com.handhero.session.SessionController
 import java.time.LocalDate
 
 fun weekLabel(data: AppData, date: LocalDate): String {
-    val c = data.cycle
+    val p = data.program
     return when {
-        date.weekStart() < c.start -> "Week 1 starts Monday ${c.start.short()}"
-        c.isTestWeek(date) -> "Deload week and test"
-        c.isDeload(date) -> "Deload week"
-        else -> "Week ${c.weekIndex(date)} of ${c.hardWeeks(date)}"
+        date.weekStart() < p.start -> "Week 1 starts Monday ${p.start.short()}"
+        p.isLight(date) -> "Light week"
+        p.isTestWeek(date) -> "Week ${p.week(date)}, test week"
+        else -> "Week ${p.week(date)}"
     }
 }
 
@@ -52,11 +52,19 @@ fun TodayScreen(data: AppData, store: Store, session: SessionController, today: 
         Hud("The test", 28.sp)
         Body(
             if (first) "About 25 minutes: singles, doubles, paradiddles, one hand at a time, then five minutes of 16ths. It sets your starting tempos."
-            else "Same test as eight weeks ago. Do it rested, in place of one of this week's sessions.",
+            else "The same test as last time, to see what has moved. Do it rested, in place of one of this week's sessions.",
         )
         Body("Normal sticks, rebound pad. Warm up for five minutes first.", color = C.muted, size = 13.sp)
         PrimaryButton("Start the test", { session.startTest(today) })
         if (first) Body("Until then the plan assumes 200 BPM singles by wrist.", color = C.muted, size = 13.sp)
+    }
+    data.lightOffer(today)?.let { w ->
+        Card(border = C.endurance) {
+            Label("Take it easier?", color = C.endurance)
+            Body("Your last three sessions were tense or had a broken tempo. A light week keeps you playing: the two slowest tempos, no ratings. The program waits for you.")
+            PrimaryButton(if (w == today.weekStart()) "Make this week light" else "Make next week light", { store.update { it.withLight(w, true) } }, color = C.endurance)
+            GhostButton("Not now", { store.update { it.copy(lightAnsweredAt = it.history.size) } }, Modifier.fillMaxWidth())
+        }
     }
     val done = data.doneInWeek(today)
     val week = data.weekPlan(today)
@@ -101,7 +109,7 @@ private fun next(data: AppData, today: LocalDate): Pair<LocalDate, Kind>? =
 @Composable
 private fun SessionCard(plan: SessionPlan, feetToo: Boolean, onStart: () -> Unit) = Card(border = plan.kind.color()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Tile(plan.kind.name, plan.kind.color(), C.ink, 62.dp, 50.dp, dashed = plan.deload, size = 28.sp)
+        Tile(plan.kind.name, plan.kind.color(), C.ink, 62.dp, 50.dp, dashed = plan.light, size = 28.sp)
         HGap(14.dp)
         Column {
             Hud(plan.kind.title, 30.sp)

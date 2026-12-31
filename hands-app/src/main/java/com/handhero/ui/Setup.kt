@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import com.handhero.data.AppData
 import com.handhero.data.Store
 import com.handhero.engine.Bag
-import com.handhero.engine.Cycle
 import com.handhero.engine.WeekPlanner
 import com.handhero.engine.dayIndex
 import com.handhero.engine.weekStart
@@ -64,7 +63,6 @@ fun OnboardingScreen(store: Store, today: LocalDate, askNotifications: () -> Uni
     var left by remember { mutableStateOf(false) }
     // From Thursday on, the first full week is the next one.
     val start = if (today.dayIndex() > 2) today.weekStart().plusWeeks(1) else today.weekStart()
-    var deload by remember { mutableStateOf(start.plusWeeks(Cycle.HARD_WEEKS)) }
     Page("Hand Hero", "30 minutes for your hands, four days a week.") {
         Card {
             Label("Days off for your feet")
@@ -76,19 +74,13 @@ fun OnboardingScreen(store: Store, today: LocalDate, askNotifications: () -> Uni
             Label("What you have")
             GearPicker(bag) { bag = it }
         }
-        Card {
-            Label("Next deload in Double Bass Hero")
-            Body("Hands and feet recover in the same week.")
-            DeloadPicker(deload, start.weekStart()..start.plusWeeks(Cycle.HARD_WEEKS + Cycle.MAX_DELAY_WEEKS)) { deload = it }
-        }
         Card { ToggleRow("Left-handed", "Mirrors every sticking", left) { left = it } }
         PrimaryButton("Build my plan", {
             askNotifications()
-            val cycle = Cycle(start).moveDeload(start, deload)
             store.update {
                 it.copy(
                     onboarded = true, startedOn = today.toEpochDay(), feetRest = rest, week = WeekPlanner.encode(WeekPlanner.recommend(rest.toSet())), bag = bag, leftHanded = left,
-                    cycleStart = cycle.start.toEpochDay(), cycleNumber = cycle.number, movedDeload = cycle.movedDeload?.toEpochDay(),
+                    programStart = start.toEpochDay(),
                 )
             }
         }, enabled = bag.valid)
@@ -139,15 +131,6 @@ fun GearPicker(bag: Bag, onChange: (Bag) -> Unit) {
 }
 
 @Composable
-fun DeloadPicker(selected: LocalDate, range: ClosedRange<LocalDate>, onPick: (LocalDate) -> Unit) {
-    val weeks = generateSequence(range.start) { it.plusWeeks(1) }.takeWhile { it <= range.endInclusive }.toList()
-    weeks.chunked(3).forEach { row ->
-        ChoiceRow(row.map { Triple(it.short(), C.endurance, it == selected) }, { onPick(row[it]) }, height = 46.dp)
-    }
-    Body("Week starting ${selected.short()}", color = C.muted, size = 13.sp)
-}
-
-@Composable
 fun SettingsScreen(data: AppData, store: Store, session: SessionController, today: LocalDate) = Page("Settings") {
     var confirmRetest by remember { mutableStateOf(false) }
     Card {
@@ -162,15 +145,6 @@ fun SettingsScreen(data: AppData, store: Store, session: SessionController, toda
         }
         WeekStrip(WeekPlanner.decode(data.week), data.feetRest.toSet())
         Body("Changing these builds a new week. Single sessions move from the Week tab.", color = C.muted, size = 13.sp)
-    }
-    Card {
-        Label("Next deload")
-        DeloadPicker(data.cycle.at(today).deload, data.cycle.moveRange(today)) { w ->
-            store.update {
-                val c = it.cycle.moveDeload(today, w)
-                it.copy(cycleStart = c.start.toEpochDay(), cycleNumber = c.number, movedDeload = c.movedDeload?.toEpochDay())
-            }
-        }
     }
     Card {
         Label("Sound")

@@ -198,7 +198,7 @@ fun Tile(
     ) { Text(text, style = hud(size, color = fg)) }
 }
 
-/** Dashed outline, used for deload days. */
+/** Dashed outline, used for light weeks. */
 fun Modifier.dashedBorder(color: Color, shape: androidx.compose.ui.graphics.Shape, width: Dp = 2.dp): Modifier = drawWithContent {
     drawContent()
     val outline = shape.createOutline(size, layoutDirection, this)

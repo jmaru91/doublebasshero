@@ -31,12 +31,12 @@ fun ProgressScreen(data: AppData) = Page("Progress") {
         Label(if (first === last) "Test, ${day(first.date)}" else "Test, ${day(first.date)} to ${day(last.date)}")
         TestRows(first.result.takeIf { first !== last }, last.result)
     }
-    if (data.history.none { !it.deload && it.blocks.isNotEmpty() }) {
+    if (data.history.none { !it.light && it.blocks.isNotEmpty() }) {
         Card { Body("Your tempos show up here after the first session.") }
     } else Kind.entries.forEach { k ->
         // Phase 2 plays other exercises, at other clicks: a line of its own.
         listOf(1, 2).forEach { ph ->
-            val logs = data.history.filter { it.kind == k && it.phase == ph && !it.deload && it.blocks.isNotEmpty() }
+            val logs = data.history.filter { it.kind == k && it.phase == ph && !it.light && it.blocks.isNotEmpty() }
             if (logs.isNotEmpty()) TempoCard(k, ph, logs)
         }
     }
@@ -49,7 +49,7 @@ fun ProgressScreen(data: AppData) = Page("Progress") {
                 HGap(10.dp)
                 Column(Modifier.weight(1f)) {
                     Text(day(h.date), color = C.text, fontSize = 15.sp)
-                    Text(if (h.pain) "Stopped for pain" else if (h.deload) "Deload" else if (h.complete) "Complete" else "Partial", color = if (h.pain) C.bad else C.muted, fontSize = 13.sp)
+                    Text(if (h.pain) "Stopped for pain" else if (h.light) "Light week" else if (h.complete) "Complete" else "Partial", color = if (h.pain) C.bad else C.muted, fontSize = 13.sp)
                 }
                 Row {
                     h.blocks.forEach { b -> b.rating?.let { Column(Modifier.padding(start = 5.dp)) { Dot(it.color(), 12.dp) } } }

@@ -87,6 +87,7 @@ for i, t in enumerate(["Week", "Progress", "Extra", "Settings"]):
 press("Week", scroll=False)
 press("Next week", scroll=False)
 press("Move", scroll=False); shot("07-move"); press("Cancel", scroll=False)
+press("Make it a light week"); see("Light week"); shot("07b-light-week"); press("Back to a normal week"); see("Make it a light week")
 
 press("Today", scroll=False)
 press("Start the test"); shot("08-test-ready")

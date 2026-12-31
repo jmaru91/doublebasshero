@@ -3,7 +3,7 @@ package com.handhero.engine
 import kotlinx.serialization.Serializable
 import kotlin.math.min
 
-/** Results of the initial test (highest clean BPM), repeated in every second deload. */
+/** Results of the initial test (highest clean BPM), repeated every six weeks. */
 @Serializable
 data class TestResult(
     val singles: Int,
@@ -76,10 +76,10 @@ object SessionBuilder {
     const val PHASE_ONE = 1
     const val PHASE_TWO = 2
 
-    fun build(kind: Kind, phase: Int, deload: Boolean, test: TestResult, progress: Progress, bag: Bag, leftHanded: Boolean = false): SessionPlan {
+    fun build(kind: Kind, phase: Int, light: Boolean, test: TestResult, progress: Progress, bag: Bag, leftHanded: Boolean = false): SessionPlan {
         val starts = Tempos.start(kind, phase, test)
-        val all = starts.indices.map { i -> tempoBlock(kind, phase, i, starts[i], test, progress, bag, deload) }
-        val work = if (deload) all.take(2) else all
+        val all = starts.indices.map { i -> tempoBlock(kind, phase, i, starts[i], test, progress, bag, light) }
+        val work = if (light) all.take(2) else all
         val blocks = buildList {
             add(warmup(kind, bag))
             if (kind == Kind.A) add(Block(BlockType.FLOW, "Find the flow", bag.adapt(Gear.BASE), "No click. Slow is fine, the flow matters more than speed.", freeSeconds = 300, cues = Exercises.flow))
@@ -89,7 +89,7 @@ object SessionBuilder {
             }
             add(cooldown(kind, bag))
         }
-        val plan = SessionPlan(kind, phase, deload, blocks)
+        val plan = SessionPlan(kind, phase, light, blocks)
         return if (leftHanded) mirror(plan) else plan
     }
 
@@ -109,7 +109,7 @@ object SessionBuilder {
         else -> Gear.BASE
     }
 
-    private fun tempoBlock(kind: Kind, phase: Int, i: Int, start: Int, test: TestResult, progress: Progress, bag: Bag, deload: Boolean): Block {
+    private fun tempoBlock(kind: Kind, phase: Int, i: Int, start: Int, test: TestResult, progress: Progress, bag: Bag, light: Boolean): Block {
         val gear = bag.adapt(gearFor(kind, phase, i))
         val weak = test.weakSticking
         // One tempo in four of session C goes to doubles or paradiddles when they lag behind.
@@ -119,7 +119,7 @@ object SessionBuilder {
             val bpm = progress.bpmFor(track, gear, round5(min(test.doubles, test.paradiddle) * 0.85).coerceAtLeast(60))
             return Block(
                 BlockType.TEMPO, name, gear, "Play every stroke with the wrist, don't leave the second one to the rebound.",
-                bpm, Exercises.stickingWork(Exercises.beatsFor(300, bpm), weak), track = track, rated = !deload,
+                bpm, Exercises.stickingWork(Exercises.beatsFor(300, bpm), weak), track = track, rated = !light,
             )
         }
         val track = "${kind.name}$phase-$i"
@@ -142,7 +142,7 @@ object SessionBuilder {
             Kind.D -> if (phase == PHASE_ONE) Triple("Starter 3", "Each hand plays twice the group. Breathe, and stay relaxed when both come together.", Exercises.starterThree(total))
             else Triple("Five minutes", "If you stiffen up, drop to triplets or 8ths without stopping, breathe, and go back to 16ths.", Exercises.nonStop(total))
         }
-        return Block(BlockType.TEMPO, title, gear, tip, bpm, segments, track = track, rated = !deload)
+        return Block(BlockType.TEMPO, title, gear, tip, bpm, segments, track = track, rated = !light)
     }
 
     private fun easy(gear: Gear) = Block(
@@ -173,7 +173,7 @@ object Progression {
      * A broken tempo goes down. Anything else holds. With pain nothing goes up.
      */
     fun apply(p: Progress, plan: SessionPlan, results: Map<Int, BlockResult>, pain: Boolean): Progress {
-        if (plan.deload) return p
+        if (plan.light) return p
         val rated = plan.blocks.withIndex().filter { it.value.rated }
         if (rated.isEmpty() || results.isEmpty()) return p
         val bpm = p.bpm.toMutableMap()

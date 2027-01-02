@@ -123,12 +123,18 @@ fun WeekStrip(plan: Map<Int, com.handhero.engine.Kind>, feetRest: Set<Int>) {
 
 @Composable
 fun GearPicker(bag: Bag, onChange: (Bag) -> Unit) {
-    // The last pair of sticks and the last pad can't be switched off.
-    fun set(b: Bag) { if (b.valid) onChange(b) }
-    ToggleRow("Normal sticks", "For every medium and fast tempo", bag.normal) { set(bag.copy(normal = it)) }
-    ToggleRow("Heavy sticks", "Warm-ups and the slowest singles", bag.heavy) { set(bag.copy(heavy = it)) }
-    ToggleRow("Rebound pad", "The one to learn open / close on", bag.rebound) { set(bag.copy(rebound = it)) }
-    ToggleRow("No-rebound pad", "Slow tempos, as if on a tom", bag.dead) { set(bag.copy(dead = it)) }
+    var note by remember { mutableStateOf("") }
+    fun set(b: Bag, other: Boolean, what: String) {
+        note = if (other) what else ""
+        onChange(b)
+    }
+    fun sticks(b: Bag) = set(b, (b.normal && !bag.normal || b.heavy && !bag.heavy) && (b.normal != b.heavy) && (bag.normal != bag.heavy), "You need one pair of sticks: the other one is on now.")
+    fun pads(b: Bag) = set(b, (b.rebound && !bag.rebound || b.dead && !bag.dead) && (b.rebound != b.dead) && (bag.rebound != bag.dead), "You need one pad: the other one is on now.")
+    ToggleRow("Normal sticks", "For every medium and fast tempo", bag.normal) { sticks(bag.withNormal(it)) }
+    ToggleRow("Heavy sticks", "Warm-ups and the slowest singles", bag.heavy) { sticks(bag.withHeavy(it)) }
+    ToggleRow("Rebound pad", "The one to learn open / close on", bag.rebound) { pads(bag.withRebound(it)) }
+    ToggleRow("No-rebound pad", "Slow tempos, as if on a tom", bag.dead) { pads(bag.withDead(it)) }
+    if (note.isNotEmpty()) Body(note, color = C.endurance)
 }
 
 @Composable

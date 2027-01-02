@@ -82,6 +82,12 @@ data class Gear(val sticks: Sticks, val pad: Pad) {
 data class Bag(val normal: Boolean = true, val heavy: Boolean = true, val rebound: Boolean = true, val dead: Boolean = true) {
     val valid: Boolean get() = (normal || heavy) && (rebound || dead)
 
+    // Something to play with and on is always needed: switching the last one off brings the other one in.
+    fun withNormal(on: Boolean) = copy(normal = on, heavy = heavy || !on)
+    fun withHeavy(on: Boolean) = copy(heavy = on, normal = normal || !on)
+    fun withRebound(on: Boolean) = copy(rebound = on, dead = dead || !on)
+    fun withDead(on: Boolean) = copy(dead = on, rebound = rebound || !on)
+
     fun adapt(g: Gear): Gear {
         if (g.sticks == Sticks.NONE) return g
         val sticks = when {

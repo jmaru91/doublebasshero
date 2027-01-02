@@ -113,6 +113,14 @@ class EngineTest {
         assertFalse(Bag(rebound = false, dead = false).valid)
     }
 
+    @Test fun `switching off the last pad or sticks brings in the other one`() {
+        assertEquals(Bag(rebound = true, dead = false), Bag(rebound = false, dead = true).withDead(false))
+        assertEquals(Bag(rebound = false, dead = true), Bag(rebound = true, dead = false).withRebound(false))
+        assertEquals(Bag(normal = true, heavy = false), Bag(normal = false, heavy = true).withHeavy(false))
+        assertEquals(Bag(normal = false, heavy = true), Bag(normal = true, heavy = false).withNormal(false))
+        assertEquals(Bag(dead = false), Bag().withDead(false))
+    }
+
     @Test fun `weak doubles or paradiddles take one tempo of session C`() {
         val weak = test.copy(doubles = 150, paradiddle = 160)
         for (ph in 1..2) {

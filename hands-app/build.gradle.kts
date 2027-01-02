@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.5.1"
+        versionName = "0.5.2"
     }
 
     // Every build must carry the same key, or Android refuses to update the installed app. The debug

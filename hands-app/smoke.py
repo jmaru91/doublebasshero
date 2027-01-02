@@ -85,6 +85,7 @@ check(); shot("01-setup")
 press("Build my plan"); shot("02-today"); see("The test")
 for i, t in enumerate(["Week", "Progress", "Extra", "Settings"]):
     press(t, scroll=False); shot(f"0{i + 3}-{t.lower()}")
+press("Rebound pad", scroll=False); press("No-rebound pad", scroll=False); see("You need one pad"); shot("06b-last-pad"); press("No-rebound pad", scroll=False)
 press("Week", scroll=False)
 press("Read"); see("the wrist throws"); shot("07a-guide")
 adb("shell", "input", "swipe", str(W // 2), str(int(H * .3)), str(W // 2), str(int(H * .9)), "300")

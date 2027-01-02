@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.4.0"
+        versionName = "0.4.1"
     }
 
     // The fixed key lives in the repository's secrets, see docs/HANDS.md. Without it, the debug key.

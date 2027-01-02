@@ -71,7 +71,12 @@ object Cues {
         val out = ArrayList<Spoken>()
         phrases.forEachIndexed { pi, p ->
             if (pi > 0) {
-                val parts = listOf("${p.length} each") + changes(segments[p.first - 1], segments[p.first])
+                // Quick groups start right away: their length, and the hand only when it is one or a new lead.
+                val from = segments[p.first - 1]
+                val to = segments[p.first]
+                val detail = if (!p.quick) changes(from, to)
+                else if (from.sticking != to.sticking) listOf(hand(from, to)).filter { it != "both" } else emptyList()
+                val parts = listOf("${p.length} each") + detail
                 val lead = lead(2.4, bpm).coerceAtMost(phrases[pi - 1].beats)
                 out += Spoken(p.startBeat - lead, "Next, " + parts.joinToString(", "))
             }
@@ -86,19 +91,19 @@ object Cues {
     private fun lead(seconds: Double, bpm: Int): Int = (seconds * bpm / 60).toInt().coerceAtLeast(2)
 
     private fun changes(from: Segment, to: Segment): List<String> = buildList {
-        if (from.sticking != to.sticking) add(hand(to))
+        if (from.sticking != to.sticking) add(hand(from, to))
         if (from.sub != to.sub) add(to.sub.spoken)
         if (from.motion != to.motion) add(to.motion.spoken)
     }
 
-    private fun hand(s: Segment): String = when (s.sticking) {
+    private fun hand(from: Segment, to: Segment): String = when (to.sticking) {
         "R" -> "right"
         "L" -> "left"
         "B" -> "together"
         "BR" -> "right eighths"
         "BL" -> "left eighths"
-        "RL" -> "both, right leads"
-        "LR" -> "both, left leads"
+        "RL" -> if (from.sticking == "LR") "right leads" else "both"
+        "LR" -> if (from.sticking == "RL") "left leads" else "both"
         "RRLL", "LLRR" -> "doubles"
         else -> "paradiddle"
     }

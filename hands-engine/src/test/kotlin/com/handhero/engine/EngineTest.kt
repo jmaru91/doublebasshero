@@ -273,7 +273,12 @@ class EngineTest {
         val b = build(Kind.B, 1, t = fast).tempos()[1]
         val said = Cues.of(b.segments, b.bpm)
         assertEquals("Next, 1 bar each, right", said[0].text)
-        assertTrue(said.any { it.text == "Next, 1 beat each, both, right leads" }, said.toString())
+        assertTrue(said.any { it.text == "Next, 1 beat each" }, said.toString())
+        assertTrue(Cues.of(build(Kind.C, 1).tempos()[1].segments, 155).any { it.text == "Next, 1 bar each, left leads" })
+        for (k in Kind.entries) for (ph in 1..2) for (x in build(k, ph, t = fast).blocks.filter { it.hasClick }) for (p in Phrase.of(x.segments).filter { it.quick }.drop(1)) {
+            val c = Cues.of(x.segments, x.bpm).last { it.beat < p.startBeat }
+            assertTrue(c.text.length <= 30, "$k$ph: $c")
+        }
         for (k in Kind.entries) for (ph in 1..2) for (x in build(k, ph, t = fast).blocks.filter { it.hasClick }) {
             val starts = x.segments.runningFold(0) { a, s -> a + s.beats }
             for (c in Cues.of(x.segments, x.bpm)) {

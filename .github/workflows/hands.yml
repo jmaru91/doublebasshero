@@ -32,7 +32,7 @@ jobs:
       - name: Double Bass Hero still builds
         run: ./gradlew :app:assembleDebug
 
-      # Pull requests from forks get no secrets, and builds made before the key exists use the debug key.
+      # Optional. Without a private key the fixed debug key in hands-app/ is used.
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.HANDS_KEYSTORE_BASE64 }}
@@ -40,8 +40,6 @@ jobs:
           if [ -n "$KEYSTORE" ]; then
             printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/hands.jks"
             echo "HANDS_KEYSTORE_FILE=$RUNNER_TEMP/hands.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::HANDS_KEYSTORE_BASE64 is not set: this APK can't update an installed one. See docs/HANDS.md."
           fi
 
       - name: Hand Hero APK
@@ -49,6 +47,14 @@ jobs:
           HANDS_KEYSTORE_PASSWORD: ${{ secrets.HANDS_KEYSTORE_PASSWORD }}
           HANDS_KEY_ALIAS: ${{ secrets.HANDS_KEY_ALIAS }}
         run: ./gradlew :hands-app:assembleRelease
+
+      # A different signature would force everyone to uninstall and lose their data.
+      - name: Same signature as always
+        if: env.HANDS_KEYSTORE_FILE == ''
+        run: |
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs hands-app/build/outputs/apk/release/*.apk | tee cert.txt
+          grep -q "fec6866849967a564d2691c5a7c2dbb63b10a116bb6cd37f5824368ad9867c13" cert.txt
 
       - uses: actions/upload-artifact@v5
         with:

@@ -122,5 +122,10 @@ adb("shell", "am", "force-stop", PKG); time.sleep(1)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.ui.MainActivity"); time.sleep(4); shot("18-after-kill"); see("Unfinished session")
 press("Go on"); see("Start"); press("Stop", scroll=False); press("Stop and save", scroll=False); shot("19-summary"); see("Saved")
 press("Done"); press("Progress", scroll=False); shot("20-progress"); see("Partial")
+
+# Installing over it keeps the data.
+print(adb("install", "-r", sys.argv[1]))
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/.ui.MainActivity"); time.sleep(4)
+press("Progress", scroll=False); see("Partial")
 check()
 print("OK")

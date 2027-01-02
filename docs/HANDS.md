@@ -36,9 +36,13 @@ The progression rule, the 20 BPM drop, the mid tempos and the light week are our
 
 `.github/workflows/hands.yml` runs on every push to `hands-app`: tests, a check that Double Bass Hero still builds, then the APK, under the run's *Artifacts*. A second job installs that APK on an Android 14 emulator and walks through it (`hands-app/smoke.py`): setup, tabs, test, a session with the screen off, recovery after a kill. Its screenshots are in the artifacts too.
 
-### Signing key, once
+### Signing key
 
-Android only installs an update signed with the same key. On a computer with Java:
+Android only installs an update signed with the same key. Every build uses `hands-app/debug.keystore`, so a new APK installs over the old one and keeps the data. The workflow fails if the signature ever changes.
+
+That key is public, like this repository: anyone could sign an APK with it. So install Hand Hero only from this repository's own builds, and don't publish it in a store with this key.
+
+To switch to a private key (the installed app must then be removed once), on a computer with Java:
 
 ```bash
 keytool -genkeypair -v -keystore hands.jks -alias hands -keyalg RSA -keysize 4096 -validity 10000

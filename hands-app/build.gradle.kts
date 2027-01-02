@@ -14,12 +14,19 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.4.1"
+        versionName = "0.5.0"
     }
 
-    // The fixed key lives in the repository's secrets, see docs/HANDS.md. Without it, the debug key.
+    // Every build must carry the same key, or Android refuses to update the installed app. The debug
+    // key in this folder is fixed and public; a private one from the secrets replaces it, see docs/HANDS.md.
     val keystore = System.getenv("HANDS_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
     signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystore != null) create("hands") {
             storeFile = file(keystore)
             storePassword = System.getenv("HANDS_KEYSTORE_PASSWORD")

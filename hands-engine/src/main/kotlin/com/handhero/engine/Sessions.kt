@@ -72,8 +72,13 @@ object Tempos {
                 listOf(top - 50, top - 30, top - 15, top)
             }
             Kind.B -> listOf(140, 155, 170, 180).map { round5(it * scale) }
-            Kind.C -> if (phase == 1) listOf(140, 155, 170, 180).map { round5(it * scale) }
-            else listOf(70, 78, 85, 90).map { (it * scale).toInt() }
+            // The fastest row is open / close: 8ths per hand at the click, or at twice the click for
+            // the alternated pyramid. The weaker hand's open / close sets the limit, not the wrist.
+            Kind.C -> {
+                val top = min(t.rightOpenClose, t.leftOpenClose) * 0.95
+                if (phase == 1) listOf(-40, -25, -10, 0).map { round5(top) + it }
+                else listOf(-20, -12, -5, 0).map { (top / 2).toInt() + it }
+            }
             Kind.D -> {
                 val drop = when (t.stamina) { Rating.CLEAN -> 0; Rating.SHAKY -> 10; Rating.BROKEN -> 20 }
                 val top = min(150, round5(t.singles * 0.75)) - drop
@@ -117,7 +122,8 @@ object SessionBuilder {
             if (i == 0) tempoBlock(kind, phase, 0, lowest, test, progress, if (steady.isEmpty()) special else usual, light)
             else tempoBlock(kind, phase, i, starts[i], test, progress, usual, light)
         }
-        val all = slow + growing
+        // Slow to fast. Doubles and paradiddles go where their own tempo puts them.
+        val all = slow + growing.sortedBy { b -> b.bpm * if (b.track?.let(Tempos::isHalf) == true) 2 else 1 }
         val work = if (light) all.take(2) else all
         val blocks = buildList {
             add(warmup(kind, bag))

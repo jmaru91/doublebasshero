@@ -256,7 +256,8 @@ fun ProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, he
 }
 
 @Composable
-fun Dot(color: Color, size: Dp) = Box(Modifier.size(size).clip(CircleShape).background(color))
+fun Dot(color: Color, size: Dp, ring: Boolean = false) =
+    Box(Modifier.size(size).clip(CircleShape).then(if (ring) Modifier.border(2.5.dp, color, CircleShape) else Modifier.background(color)))
 
 @Composable
 fun Gap(h: Dp) = Spacer(Modifier.height(h))

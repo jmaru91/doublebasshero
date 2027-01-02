@@ -52,10 +52,11 @@ fun ProgressScreen(data: AppData) = Page("Progress") {
                     Text(if (h.pain) "Stopped for pain" else if (h.light) "Light week" else if (h.complete) "Complete" else "Partial", color = if (h.pain) C.bad else C.muted, fontSize = 13.sp)
                 }
                 Row {
-                    h.blocks.forEach { b -> b.rating?.let { Column(Modifier.padding(start = 5.dp)) { Dot(it.color(), 12.dp) } } }
+                    h.blocks.forEach { b -> b.rating?.let { Column(Modifier.padding(start = 5.dp)) { Dot(it.color(), 13.dp, ring = b.tense) } } }
                 }
             }
         }
+        if (recent.any { h -> h.blocks.any { it.rating != null && it.tense } }) Body("An empty circle means you got tense at that tempo.", color = C.muted, size = 13.sp)
     }
 }
 
@@ -82,7 +83,7 @@ private fun TempoCard(kind: Kind, phase: Int, logs: List<SessionLog>) = Card {
             Text(day(logs.last().date), color = C.muted, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
-    Body(if (known.isEmpty()) "No clean tempo yet." else "Fastest clean tempo per session.", color = C.muted, size = 13.sp)
+    Body(if (known.isEmpty()) "No tempo clean and relaxed yet." else "Fastest tempo per session, clean and relaxed.", color = C.muted, size = 13.sp)
 }
 
 @Composable

@@ -75,8 +75,16 @@ class EngineTest {
     @Test fun `starting tempos match the plan`() {
         assertEquals(listOf(100, 120, 135, 150), Tempos.start(Kind.A, 1, test))
         assertEquals(listOf(140, 155, 170, 180), Tempos.start(Kind.B, 1, test))
-        assertEquals(listOf(140, 155, 170, 180), Tempos.start(Kind.C, 1, test))
-        assertEquals(listOf(70, 78, 85, 90), Tempos.start(Kind.C, 2, test))
+        assertEquals(listOf(115, 130, 145, 155), Tempos.start(Kind.C, 1, test))
+        assertEquals(listOf(58, 66, 73, 78), Tempos.start(Kind.C, 2, test))
+        // Fast wrists don't make the open / close row faster.
+        val real = TestResult(230, 170, 140, 200, 190, 160, 140, Rating.CLEAN)
+        assertEquals(listOf(95, 110, 125, 135), Tempos.start(Kind.C, 1, real))
+        assertEquals(listOf(95, 120, 125, 135), build(Kind.C, 1, t = real, bag = Bag(heavy = false, dead = false)).tempos().map { it.bpm })
+        for (ph in 1..2) for (b in build(Kind.C, ph, t = real).tempos()) for (s in b.segments.filter { it.motion == Motion.OPEN_CLOSE }) {
+            val perHand = s.sub.perBeat / 2.0 / (if (s.sticking.length == 2) 2 else 1)
+            assertTrue(b.bpm * perHand <= 140, "${b.bpm} $s")
+        }
         assertEquals(listOf(130, 140, 150), Tempos.start(Kind.D, 1, test))
         assertEquals(listOf(110, 120, 130), Tempos.start(Kind.D, 1, test.copy(stamina = Rating.BROKEN)))
     }
@@ -90,8 +98,8 @@ class EngineTest {
         assertEquals(List(4) { Gear.BASE }, tempos(Kind.D, 1))
         assertEquals(Gear.HEAVY_DEAD, build(Kind.B, 1).blocks[0].gear)
         assertEquals(Gear.HEAVY, build(Kind.C, 1).blocks[0].gear)
-        assertEquals(120, build(Kind.C, 1).blocks[1].bpm)
-        assertEquals(60, build(Kind.C, 2).blocks[1].bpm)
+        assertEquals(95, build(Kind.C, 1).blocks[1].bpm)
+        assertEquals(48, build(Kind.C, 2).blocks[1].bpm)
     }
 
     @Test fun `missing gear is replaced and keeps its own tempo`() {
@@ -157,9 +165,9 @@ class EngineTest {
     @Test fun `a light week changes nothing, a retest only raises`() {
         val d = build(Kind.B, 1, light = true)
         assertEquals(Progress(), Progression.apply(Progress(), d, mapOf(1 to BlockResult(Rating.BROKEN)), false))
-        val p = Progress(mapOf("B1-0@NR" to 150, "B1-1@NR" to 150, "C1-0@ND" to 100))
+        val p = Progress(mapOf("B1-0@NR" to 150, "B1-1@NR" to 150, "C1-0@ND" to 80))
         val r = Progression.retest(p, test.copy(singles = 200))
-        assertEquals(mapOf("B1-0@NR" to 150, "B1-1@NR" to 155, "C1-0@ND" to 120), r.bpm)
+        assertEquals(mapOf("B1-0@NR" to 150, "B1-1@NR" to 155, "C1-0@ND" to 95), r.bpm)
     }
 
     @Test fun `the example week comes out as planned`() {
@@ -243,7 +251,9 @@ class EngineTest {
             assertEquals(b.beats, clicks.size - 4, "one click per beat, none after the end")
             val at = clicks.associateBy { it.frame }
             b.segments.indices.forEach { i ->
-                val c0 = at[((4 + c.startBeat(i)) * 60.0 * sr / b.bpm).toLong()]
+                // One frame either way: 0.02 ms, the rounding of the same number computed in two ways.
+                val f = ((4 + c.startBeat(i)) * 60.0 * sr / b.bpm).toLong()
+                val c0 = at[f] ?: at[f - 1] ?: at[f + 1]
                 assertTrue(c0 != null && c0.kind in setOf(ClickKind.CHANGE, ClickKind.BAR), "$k$ph group $i")
             }
         }

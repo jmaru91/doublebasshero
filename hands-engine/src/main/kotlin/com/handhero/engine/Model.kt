@@ -46,6 +46,14 @@ data class Segment(val beats: Int, val sub: Sub, val sticking: String, val motio
         else -> "Singles, ${if (sticking[0] == 'R') "right" else "left"} leads"
     }
 
+    val shortHands: String get() = when (sticking) {
+        "R" -> "right"
+        "L" -> "left"
+        "RL", "LR", "B" -> "both"
+        "RRLL", "LLRR" -> "doubles"
+        else -> hands.lowercase()
+    }
+
     fun mirrored() = copy(sticking = sticking.map { if (it == 'R') 'L' else if (it == 'L') 'R' else it }.joinToString(""))
 }
 
@@ -123,6 +131,8 @@ data class Block(
     /** Progress key without gear, for the blocks whose tempo grows. */
     val track: String? = null,
     val rated: Boolean = false,
+    /** A mid tempo that stays the same while the others go up. */
+    val steady: Boolean = false,
 ) {
     val beats: Int get() = segments.sumOf { it.beats }
     val hasClick: Boolean get() = bpm > 0

@@ -10,10 +10,10 @@ import com.handhero.data.LiveSnapshot
 import com.handhero.data.Store
 import com.handhero.engine.Block
 import com.handhero.engine.BlockResult
-import com.handhero.engine.ClickTrack
 import com.handhero.engine.Cues
 import com.handhero.engine.Rating
 import com.handhero.engine.SessionPlan
+import com.handhero.engine.Spoken
 import com.handhero.engine.Sticks
 import com.handhero.engine.TestItem
 import com.handhero.engine.TestRun
@@ -75,9 +75,9 @@ class SessionController(private val context: Context, private val store: Store, 
 
     /** elapsedRealtime at which the current phase's clock reads zero. */
     private var zero = 0L
-    private var announcedSegment = -1
+    private var nextCue = 0
     private var announcedCue = -1
-    private var track: ClickTrack? = null
+    private var spoken: List<Spoken> = emptyList()
 
     val running: Boolean get() = _state.value.let { it != null && it.phase != Phase.DONE }
 
@@ -126,7 +126,6 @@ class SessionController(private val context: Context, private val store: Store, 
     private fun play() {
         val s = _state.value ?: return
         val b = s.block
-        announcedSegment = 0
         announcedCue = -1
         startClock(b, 0)
         _state.value = s.copy(phase = Phase.PLAY, paused = false, countingIn = b.hasClick, elapsedMs = 0, tense = false, held = false)
@@ -137,11 +136,12 @@ class SessionController(private val context: Context, private val store: Store, 
     private fun startClock(b: Block, fromBeat: Int, elapsed: Long = 0) {
         val now = SystemClock.elapsedRealtime()
         if (b.hasClick) {
-            track = ClickTrack(b.segments, b.bpm, 48_000, 0)
+            spoken = Cues.of(b.segments, b.bpm)
+            nextCue = spoken.indexOfFirst { it.beat >= fromBeat }.let { if (it < 0) spoken.size else it }
             val wait = metronome.play(b.segments, b.bpm, SessionPlan.COUNT_IN_BEATS, fromBeat, store.now.subdivisions)
             zero = now + wait - fromBeat * 60_000L / b.bpm
         } else {
-            track = null
+            spoken = emptyList()
             metronome.silence()
             zero = now - elapsed
         }
@@ -174,8 +174,7 @@ class SessionController(private val context: Context, private val store: Store, 
     /** Names the change a moment before it comes; reads the instructions of a block without a click. */
     private fun cue(s: LiveSession, elapsed: Long) {
         val b = s.block
-        val t = track
-        if (t == null) {
+        if (!b.hasClick) {
             val i = b.cues.indexOfLast { it.atSec * 1000L <= elapsed }
             if (i <= announcedCue) return
             announcedCue = i
@@ -184,13 +183,9 @@ class SessionController(private val context: Context, private val store: Store, 
             return
         }
         val beat = elapsed * b.bpm / 60_000.0
-        val pos = t.position((beat * t.framesPerBeat).toLong()) ?: return
-        if (pos.segment < announcedSegment) return
-        val seg = b.segments[pos.segment]
-        val following = b.segments.getOrNull(pos.segment + 1) ?: return
-        if (seg.beats - pos.beatInSegment > Cues.leadBeats(b.bpm)) return
-        announcedSegment = pos.segment + 1
-        Cues.change(seg, following)?.let { say(it) }
+        var due: Spoken? = null
+        while (nextCue < spoken.size && spoken[nextCue].beat <= beat) due = spoken[nextCue++]
+        due?.let { say(it.text) }
     }
 
     private fun blockDone() {
@@ -271,7 +266,6 @@ class SessionController(private val context: Context, private val store: Store, 
         // Back to the start of the bar, with a count-in.
         val fromBeat = (s.elapsedMs * s.block.bpm / 60_000 / 4 * 4).toInt()
         startClock(s.block, fromBeat)
-        announcedSegment = 0
         _state.value = s.copy(paused = false, countingIn = true, elapsedMs = fromBeat * 60_000L / s.block.bpm)
     }
 

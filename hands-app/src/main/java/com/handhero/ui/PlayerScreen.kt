@@ -34,9 +34,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
 import com.handhero.data.AppData
 import com.handhero.engine.Block
 import com.handhero.engine.Motion
+import com.handhero.engine.Notation
+import com.handhero.engine.Phrase
 import com.handhero.engine.Position
 import com.handhero.engine.Rating
 import com.handhero.engine.Segment
@@ -125,6 +128,7 @@ private fun ColumnScope.Ready(s: LiveSession) {
     Hud(s.block.title, 40.sp)
     if (s.block.hasClick) Hud("${s.block.bpm} BPM", 30.sp, C.textSoft)
     GearLine(s.block)
+    FirstLine(s.block)
     Body(s.block.tip, size = 17.sp)
     if (s.test != null) Body(
         if (s.test.item == TestItem.STAMINA) "Five minutes at ${s.block.bpm}. Then you say how it went."
@@ -133,21 +137,31 @@ private fun ColumnScope.Ready(s: LiveSession) {
     )
 }
 
-/** Where the audio is, read on every frame. */
+/** Where the audio is: read on every frame, renewed on every stroke. */
 @Composable
-private fun rememberPosition(session: SessionController): Position? {
-    var p by remember { mutableStateOf<Position?>(null) }
-    LaunchedEffect(session) { while (true) withFrameNanos { p = session.metronome.position() } }
+private fun rememberPosition(session: SessionController, segments: List<Segment>): Position? {
+    var p by remember(segments) { mutableStateOf<Position?>(null) }
+    LaunchedEffect(segments) {
+        while (true) withFrameNanos {
+            val at = session.metronome.position()
+            val per = at?.let { segments.getOrNull(it.segment)?.sub?.perBeat }
+            p = if (at == null || per == null) null else Position(at.segment, at.stroke(segments[at.segment]) / per.toDouble())
+        }
+    }
     return p
 }
 
 @Composable
 private fun ColumnScope.Clicked(s: LiveSession, session: SessionController, color: Color) {
-    val live = rememberPosition(session)
+    val segments = s.block.segments
+    val phrases = remember(segments) { Phrase.of(segments) }
+    val live = rememberPosition(session, segments)
     // Paused or counting in: show where it will start again.
     val at = live ?: startPosition(s)
-    val seg = s.block.segments[at.segment.coerceIn(s.block.segments.indices)]
-    val next = s.block.segments.getOrNull(at.segment + 1)
+    val seg = segments[at.segment.coerceIn(segments.indices)]
+    val phrase = phrases.last { it.first <= at.segment }
+    val following = phrases.getOrNull(phrases.indexOf(phrase) + 1)
+    val beat = phrase.startBeat + (at.segment - phrase.first) * phrase.each + at.beatInSegment
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(s.block.title, color = C.textSoft, fontSize = 16.sp)
@@ -161,24 +175,46 @@ private fun ColumnScope.Clicked(s: LiveSession, session: SessionController, colo
             Text(if (s.paused) "paused" else if (s.countingIn) "count-in" else "left", color = if (s.countingIn) C.endurance else C.muted, fontSize = 14.sp)
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Hud(seg.hands, 34.sp, color)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(seg.sub.title, C.textSoft, size = 20.sp)
-            Chip(seg.motion.title, motionColor(seg.motion), size = 20.sp)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.surface).padding(horizontal = 10.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // In quick groups the heading names the whole pattern and stays put.
+        if (phrase.quick) {
+            Hud("${phrase.length} each", 32.sp, color)
+            Text(phrase.description, color = C.text, fontSize = 18.sp)
+        } else {
+            Hud(seg.hands, 32.sp, color)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(seg.sub.title, C.textSoft, size = 18.sp)
+                Chip(seg.motion.title, motionColor(seg.motion), size = 18.sp)
+            }
         }
-        Strokes(seg, live?.takeIf { it.segment == at.segment })
-        val barsLeft = (seg.beats - at.beatInSegment) / 4
+        NotationPair(segments, beat.toInt(), live?.let { it.stroke(seg) % seg.sub.perBeat })
+        val left = if (phrase.quick) phrase.endBeat - beat else seg.beats - at.beatInSegment
         Row(verticalAlignment = Alignment.Bottom) {
-            Hud(if (seg.beats < 4) "${kotlin.math.ceil(seg.beats - at.beatInSegment).toInt().coerceAtLeast(1)}" else "${kotlin.math.ceil(barsLeft).toInt().coerceAtLeast(1)}", 44.sp)
-            Text(if (seg.beats < 4) " beats to the change" else " bars to the change", color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Hud("${ceil(left / 4).toInt().coerceAtLeast(1)}", 40.sp)
+            Text(if (phrase.quick) " bars to the next groups" else " bars to the change", color = C.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
+    }
+    val next = segments.getOrNull(at.segment + 1)
+    val then = when {
+        phrase.quick || at.segment == phrase.first + phrase.count - 1 -> following?.let { p -> "${p.length} each" + if (p.description.isNotBlank() && p.pattern.size in 2..4) ", ${p.description.lowercase()}" else "" }
+        else -> next?.let { "${it.hands}, ${it.sub.title}, ${it.motion.title.lowercase()}" }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Then ", color = C.muted, fontSize = 16.sp)
-        Text(next?.let { "${it.hands}, ${it.sub.title}, ${it.motion.title.lowercase()}" } ?: s.next?.title ?: "the end", color = C.text, fontSize = 16.sp)
+        Text(then ?: s.next?.title ?: "the end", color = C.text, fontSize = 16.sp)
     }
     Body(s.block.tip, color = C.muted, size = 15.sp)
+}
+
+/** The first line of a block, to read before it starts. */
+@Composable
+private fun FirstLine(b: Block) {
+    if (!b.hasClick) return
+    val rows = remember(b) { Notation.rows(b.segments) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("It starts like this", color = C.muted, fontSize = 13.sp)
+        NotationRow(b.segments, rows.firstOrNull())
+    }
 }
 
 private fun startPosition(s: LiveSession): Position {
@@ -194,27 +230,6 @@ private fun motionColor(m: Motion): Color = when (m) {
     Motion.WRIST -> C.speedSoft
     Motion.OPEN_CLOSE -> C.left
     Motion.SPLIT -> C.warm
-}
-
-/** Two beats of strokes; the one being played lights up. */
-@Composable
-private fun Strokes(seg: Segment, at: Position?) {
-    val per = seg.sub.perBeat
-    val beats = if (per > 4) 1 else 2
-    val stroke = at?.stroke(seg)
-    val cells = per * beats
-    val base = stroke?.let { it / cells * cells } ?: 0
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(cells) { i ->
-            val hand = seg.handAt(base + i)
-            val on = stroke == base + i
-            val c = when (hand) { 'R' -> C.speed; 'L' -> C.left; else -> C.warm }
-            Box(
-                Modifier.weight(1f).height(if (i % per == 0) 54.dp else 44.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c else c.copy(alpha = 0.16f)).align(Alignment.Bottom),
-                contentAlignment = Alignment.Center,
-            ) { Text(if (hand == 'B') "RL" else "$hand", style = hud(if (hand == 'B') 14.sp else 20.sp, color = if (on) C.ink else c), maxLines = 1) }
-        }
-    }
 }
 
 @Composable
@@ -255,6 +270,7 @@ private fun ColumnScope.Change(s: LiveSession, session: SessionController, color
         Hud(n.title + if (n.hasClick) "  ${n.bpm}" else "", 32.sp, color)
         Text(n.gear.title, color = if (n.gear != s.block.gear) C.left else C.muted, fontSize = 18.sp)
         if (n.gear != s.block.gear) Text("Change your gear", color = C.left, fontSize = 15.sp)
+        FirstLine(n)
         Body(n.tip, size = 16.sp)
     }
 }

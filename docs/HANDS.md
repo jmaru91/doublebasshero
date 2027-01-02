@@ -18,11 +18,14 @@ The method follows Kevin Paradis' *Full Hand Technique Course*. Texts are our ow
 - **Week:** D goes on a day off for the feet, A never the day after D.
 - **Tempos:** all rated tempos Clean and not tense in two complete sessions in a row → +5 BPM each. Broken → −5 for that tempo. Anything else holds. The alternated pyramid clicks at half speed, so it moves by 3.
 - **Pain:** ends the session, nothing goes up.
+- **Mid tempos:** every exercise keeps one that never goes up (A 100, B and C 140, alternated pyramid 70, starter 3 at 120), unrated, when the growing tempos have moved above it. With a gap of 45 BPM or more a second one comes in halfway. The five-minute runs keep three tempos.
+- **Length:** ladders are played once and end on their longest group, 16 bars for the starters. Nothing is added to fill the minutes, so a session lasts about half an hour, not exactly. At slow tempos, when a ladder would pass six minutes, its longest group is halved.
+- **Quick groups** (up to one bar): heading, count and voice follow the phrase ("2 beats each"), and the highest click marks the start of the pattern only.
 - **Gear:** tempos are kept per mix of sticks and pad. The no-rebound pad starts 20 BPM lower (10 for the alternated pyramid). Missing gear is replaced.
 - **Doubles or paradiddles below 180** in the test take the second tempo of session C.
 - **Test:** 8 bars, +10 BPM while clean; the last clean tempo counts. If the first one fails it goes down instead.
 
-The progression rule, the 20 BPM drop and the light week are ours, not the course's.
+The progression rule, the 20 BPM drop, the mid tempos and the light week are ours, not the course's.
 
 ## Code
 

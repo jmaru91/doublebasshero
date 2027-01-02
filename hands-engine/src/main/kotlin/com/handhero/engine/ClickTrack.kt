@@ -22,6 +22,14 @@ class ClickTrack(val segments: List<Segment>, val bpm: Int, sampleRate: Int, val
     }
     val totalBeats: Int = segments.sumOf { it.beats }
 
+    /**
+     * How each group starts. In short groups the highest click marks only the start of the
+     * pattern and the lower one the groups inside it, or every beat would sound the same.
+     */
+    private val opens: List<ClickKind> = Phrase.of(segments).flatMap { p ->
+        List(p.count) { k -> if (p.each >= 4 || k % p.cycle == 0) ClickKind.CHANGE else ClickKind.BAR }
+    }
+
     private fun segmentAt(beat: Int): Int {
         val i = starts.binarySearch(beat)
         return if (i >= 0) i else -i - 2
@@ -37,7 +45,7 @@ class ClickTrack(val segments: List<Segment>, val bpm: Int, sampleRate: Int, val
                 frame(beat.toDouble()).let { if (it in from until to) out += Click(it, ClickKind.COUNT_IN) }
             } else if (b < totalBeats) {
                 val s = segmentAt(b)
-                val kind = if (starts[s] == b) ClickKind.CHANGE else if (b % 4 == 0) ClickKind.BAR else ClickKind.BEAT
+                val kind = if (starts[s] == b) opens[s] else if (b % 4 == 0 && segments[s].beats >= 4) ClickKind.BAR else ClickKind.BEAT
                 frame(beat.toDouble()).let { if (it in from until to) out += Click(it, kind) }
                 if (subdivisions) for (k in 1 until segments[s].sub.perBeat) {
                     frame(beat + k.toDouble() / segments[s].sub.perBeat).let { if (it in from until to) out += Click(it, ClickKind.SUBDIVISION) }
@@ -59,34 +67,4 @@ class ClickTrack(val segments: List<Segment>, val bpm: Int, sampleRate: Int, val
     }
 
     fun startBeat(segment: Int): Int = starts[segment]
-}
-
-/** What the voice says just before a change, naming only what changes. */
-object Cues {
-    /** Shorter stretches change too quickly to talk over. */
-    private const val MIN_BEATS = 8
-
-    fun change(from: Segment, to: Segment): String? {
-        if (from.beats < MIN_BEATS || to.beats < MIN_BEATS) return null
-        val parts = buildList {
-            if (from.sticking != to.sticking) add(hand(to))
-            if (from.sub != to.sub) add(to.sub.spoken)
-            if (from.motion != to.motion) add(to.motion.spoken)
-        }.filter { it.isNotEmpty() }
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")
-    }
-
-    private fun hand(s: Segment): String = when {
-        s.sticking == "R" -> "right"
-        s.sticking == "L" -> "left"
-        s.sticking == "B" -> "together"
-        s.sticking == "BR" -> "right eighths"
-        s.sticking == "BL" -> "left eighths"
-        s.sticking == "RL" || s.sticking == "LR" -> "both"
-        s.sticking.length == 4 -> "doubles"
-        else -> "paradiddle"
-    }
-
-    /** Beats before the change at which to start talking: about 1.4 seconds. */
-    fun leadBeats(bpm: Int): Int = (1.4 * bpm / 60).toInt().coerceIn(2, 4)
 }

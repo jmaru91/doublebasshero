@@ -8,112 +8,89 @@ object Exercises {
 
     private fun s(beats: Int, sub: Sub, sticking: String, motion: Motion = W) = Segment(beats, sub, sticking, motion)
 
-    /**
-     * Fills [total] beats with whole musical units: every step that still fits, in order,
-     * then the [filler] units in turn. Never cuts a unit, never runs over.
-     */
-    fun compose(total: Int, steps: List<List<Segment>>, filler: List<List<Segment>>): List<Segment> {
-        val out = ArrayList<Segment>()
-        var left = total
-        fun add(u: List<Segment>): Boolean {
-            val n = u.sumOf { it.beats }
-            if (n > left) return false
-            out += u
-            left -= n
-            return true
-        }
-        steps.forEach { add(it) }
-        var i = 0
-        var missed = 0
-        while (missed < filler.size) {
-            if (add(filler[i % filler.size])) missed = 0 else missed++
-            i++
-        }
-        return out
-    }
-
     fun beatsFor(seconds: Int, bpm: Int): Int = seconds * bpm / 60 / BAR * BAR
 
-    private fun times(n: Int, u: List<Segment>) = List(n) { u }
+    private fun times(n: Int, u: List<Segment>) = List(n) { u }.flatten()
 
-    /** Ch. 14: quarters then 8ths, one hand at a time. */
-    fun quarterEighth(total: Int, quarterMotion: Motion): List<Segment> {
+    // The ladders below are always played once, whole, and end on their longest group. At a
+    // faster tempo they just take less time: nothing is added to fill the minutes. Only at
+    // slow tempos, when one would pass six minutes, it stops at a shorter longest group.
+    private const val LADDER_MAX_SEC = 360
+
+    private fun ladder(bpm: Int, sizes: List<Int>, build: (Int) -> List<Segment>): List<Segment> =
+        sizes.firstNotNullOfOrNull { n -> build(n).takeIf { l -> l.sumOf { it.beats } * 60 / bpm <= LADDER_MAX_SEC } } ?: build(sizes.last())
+
+    /** Ch. 14: quarters then 8ths, one hand at a time. Groups of 1 to 8 bars. */
+    fun quarterEighth(bpm: Int, quarterMotion: Motion): List<Segment> = ladder(bpm, listOf(8, 4, 2)) { longest ->
         fun u(hand: String, bars: Int) = listOf(s(bars * BAR, Sub.QUARTER, hand, quarterMotion), s(bars * BAR, Sub.EIGHTH, hand, OC))
-        fun pair(bars: Int) = u("R", bars) + u("R", bars) + u("L", bars) + u("L", bars)
-        return compose(total, listOf(pair(1), pair(2), pair(4)), listOf(pair(4), pair(2), u("R", 1) + u("L", 1)))
+        listOf(1, 2, 4, 8).filter { it <= longest }.flatMap { times(2, u("R", it)) + times(2, u("L", it)) }
     }
 
     /** Ch. 21: the same notes by wrist and open/close, then one hand each way. */
-    fun sameSound(total: Int): List<Segment> {
+    fun sameSound(bpm: Int): List<Segment> = ladder(bpm, listOf(8, 4, 2)) { longest ->
         fun swap(sub: Sub, st: String, bars: Int) = listOf(s(bars * BAR, sub, st, W), s(bars * BAR, sub, st, OC))
         val split = listOf(s(2 * BAR, Sub.EIGHTH, "BR", Motion.SPLIT), s(2 * BAR, Sub.EIGHTH, "BL", Motion.SPLIT))
-        val steps = listOf(
-            swap(Sub.EIGHTH, "R", 2) + swap(Sub.EIGHTH, "L", 2),
-            swap(Sub.EIGHTH, "R", 4) + swap(Sub.EIGHTH, "L", 4),
-            swap(Sub.EIGHTH, "B", 2) + swap(Sub.EIGHTH, "B", 2),
-            swap(Sub.SIXTEENTH, "RL", 2) + swap(Sub.SIXTEENTH, "RL", 2),
-            split + split,
-        )
-        return compose(total, steps, listOf(swap(Sub.SIXTEENTH, "RL", 4), split + split, swap(Sub.EIGHTH, "R", 1) + swap(Sub.EIGHTH, "L", 1)))
+        times(if (longest > 2) 2 else 1, swap(Sub.EIGHTH, "R", 2) + swap(Sub.EIGHTH, "L", 2)) +
+            (if (longest > 2) swap(Sub.EIGHTH, "R", 4) + swap(Sub.EIGHTH, "L", 4) else emptyList()) +
+            times(2, swap(Sub.EIGHTH, "B", 2)) + times(if (longest > 2) 4 else 2, split) + times(2, swap(Sub.SIXTEENTH, "RL", 2)) +
+            (if (longest > 2) times(2, swap(Sub.SIXTEENTH, "RL", 4)) else emptyList()) +
+            (if (longest > 4) swap(Sub.SIXTEENTH, "RL", 8) else emptyList())
     }
 
-    /** Ch. 8: short groups that double in length, hands apart, then together. */
-    fun starters(total: Int, longest: Int): List<Segment> {
+    /** Ch. 8: short groups that double in length up to 16 bars, hands apart, then together. */
+    fun starters(bpm: Int): List<Segment> = ladder(bpm, listOf(16, 8, 4)) { longest ->
         fun one(beats: Int) = listOf(s(beats, Sub.EIGHTH, "R"), s(beats, Sub.EIGHTH, "L"))
         fun two(beats: Int) = listOf(s(beats, Sub.EIGHTH, "RL"), s(beats, Sub.SIXTEENTH, "RL"))
-        val steps = times(4, one(2)) + times(3, one(4)) + times(2, one(8)) + times(2, one(16)) +
-            listOf(32, 64).filter { it <= longest * BAR }.map { one(it) } +
-            times(8, two(1)) + times(4, two(2)) + times(3, two(4)) + times(2, two(8)) + times(2, two(16)) +
-            listOf(32, 64).filter { it <= longest * BAR }.map { two(it) }
-        return compose(total, steps, listOf(two(16), two(8), two(4)))
+        val long = listOf(8, 16).filter { it <= longest }
+        times(4, one(2)) + times(3, one(4)) + times(2, one(8)) + times(2, one(16)) + long.flatMap { one(it * BAR) } +
+            times(8, two(1)) + times(4, two(2)) + times(3, two(4)) + times(2, two(8)) + times(2, two(16)) + long.flatMap { two(it * BAR) }
     }
 
     /** Ch. 18: the leading hand never stops, the other joins every 4 bars. Half the time each lead. */
     fun strokeBuilder(total: Int): List<Segment> {
         fun u(lead: String, other: String) = listOf(s(4 * BAR, Sub.EIGHTH, lead), s(4 * BAR, Sub.SIXTEENTH, lead + other))
         val n = (total / (16 * BAR)).coerceAtLeast(1)
-        return times(n, u("R", "L")).flatten() + times(n, u("L", "R")).flatten()
+        return times(n, u("R", "L")) + times(n, u("L", "R"))
     }
 
-    /** Ch. 15: 8ths, 12ths, 16ths, 12ths. Second half with the weaker hand leading. */
-    fun pyramid(total: Int): List<Segment> {
+    /** Ch. 15: 8ths, 12ths, 16ths, 12ths, in groups of 1 to 8 bars. Then again with the other hand leading. */
+    fun pyramid(bpm: Int): List<Segment> = ladder(bpm, listOf(8, 4, 2)) { longest ->
         fun u(bars: Int, st: String) = listOf(
             s(bars * BAR, Sub.EIGHTH, st), s(bars * BAR, Sub.TWELFTH, st),
             s(bars * BAR, Sub.SIXTEENTH, st, OC), s(bars * BAR, Sub.TWELFTH, st),
         )
-        fun half(st: String) = compose(total / 2, listOf(u(2, st), u(4, st), u(1, st), u(8, st)), listOf(u(4, st), u(2, st), u(1, st)))
-        return half("RL") + half("LR")
+        fun lead(st: String) = listOf(1, 2, 4, 8).filter { it <= longest }.flatMap { times(if (it == 8) 1 else 2, u(it, st)) }
+        lead("RL") + lead("LR")
     }
 
-    /** Ch. 17: each hand alone, then together at double speed, through the subdivisions. */
-    fun alternatedPyramid(total: Int): List<Segment> {
+    /** Ch. 17: each hand alone, then together at double speed, through the subdivisions. Groups of 1, 2 and 4 bars. */
+    fun alternatedPyramid(bpm: Int): List<Segment> = ladder(bpm, listOf(4, 2, 1)) { longest ->
         fun row(bars: Int, one: Sub, two: Sub, m: Motion) =
             listOf(s(bars * BAR, one, "R", m), s(bars * BAR, one, "L", m), s(bars * BAR, two, "RL", m))
         fun u(bars: Int) = row(bars, Sub.EIGHTH, Sub.SIXTEENTH, W) + row(bars, Sub.TWELFTH, Sub.TWENTY_FOURTH, W) +
             row(bars, Sub.SIXTEENTH, Sub.THIRTY_SECOND, OC) + row(bars, Sub.TWELFTH, Sub.TWENTY_FOURTH, W)
-        return compose(total, listOf(u(1), u(2)), listOf(u(2), u(1), row(1, Sub.EIGHTH, Sub.SIXTEENTH, W)))
+        listOf(1, 2, 4).filter { it <= longest }.flatMap { u(it) }
     }
 
-    /** Ch. 9: hands apart, then together, so each hand plays twice the group. */
-    fun starterThree(total: Int): List<Segment> {
+    /** Ch. 9: hands apart, then together, so each hand plays twice the group. Up to 16 bars. */
+    fun starterThree(bpm: Int): List<Segment> = ladder(bpm, listOf(16, 8, 4)) { longest ->
         fun u(beats: Int) = listOf(s(beats, Sub.EIGHTH, "R"), s(beats, Sub.EIGHTH, "L"), s(beats, Sub.SIXTEENTH, "RL"))
-        val steps = times(4, u(2)) + times(4, u(4)) + times(2, u(8)) + times(2, u(16)) + listOf(u(32), u(64))
-        return compose(total, steps, listOf(u(16), u(8), u(4)))
+        times(4, u(2)) + times(4, u(4)) + times(2, u(8)) + times(2, u(16)) + listOf(8, 16).filter { it <= longest }.flatMap { u(it * BAR) }
     }
 
     /** Ch. 32: non-stop 16ths. */
     fun nonStop(total: Int): List<Segment> = List((total / 16).coerceAtLeast(1)) { s(16, Sub.SIXTEENTH, "RL") }
 
-    /** Ch. 5, 6 and 25: singles in 8ths, then the sticking that lags behind in 16ths. */
-    fun stickingWork(total: Int, sticking: String): List<Segment> {
+    /** Ch. 5, 6 and 25: singles in 8ths, then the sticking that lags behind in 16ths. Groups of 1 to 16 bars. */
+    fun stickingWork(bpm: Int, sticking: String): List<Segment> = ladder(bpm, listOf(16, 8, 4)) { longest ->
         fun u(bars: Int) = listOf(s(bars * BAR, Sub.EIGHTH, "RL"), s(bars * BAR, Sub.SIXTEENTH, sticking))
-        return compose(total, listOf(u(1), u(1), u(2), u(2)), listOf(u(4), u(2), u(1)))
+        listOf(1 to 4, 2 to 3, 4 to 2, 8 to 2, 16 to 1).filter { it.first <= longest }.flatMap { (bars, n) -> times(n, u(bars)) }
     }
 
-    /** Relaxed 8ths, for active rest and the slow ending. */
+    /** Relaxed 8ths, for active rest and the slow ending: whole rounds of 4 bars right, left, both. */
     fun easy(total: Int, motion: Motion): List<Segment> {
         fun u(bars: Int) = listOf(s(bars * BAR, Sub.EIGHTH, "R", motion), s(bars * BAR, Sub.EIGHTH, "L", motion), s(bars * BAR, Sub.EIGHTH, "RL", motion))
-        return compose(total, emptyList(), listOf(u(4), u(2), u(1)))
+        return times(((total + 6 * BAR) / (12 * BAR)).coerceAtLeast(1), u(4))
     }
 
     /** Ch. 22, no pad: finger control before open/close. */

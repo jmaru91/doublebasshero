@@ -73,6 +73,7 @@ def playing(what):
 
 # While playing the screen never settles: the bottom buttons are tapped by position.
 def skip(): tap(W * .84, H * .93)
+def go(): tap(W * .3, H * .93)
 
 
 adb("logcat", "-c")
@@ -94,6 +95,9 @@ press("Move", scroll=False); shot("07-move"); press("Cancel", scroll=False)
 press("Make it a light week"); see("Light week"); shot("07b-light-week"); press("Back to a normal week"); see("Make it a light week")
 
 press("Today", scroll=False)
+press("I know my results"); shot("07c-results"); press("Cancel")
+for _ in range(3):
+    adb("shell", "input", "swipe", str(W // 2), str(int(H * .3)), str(W // 2), str(int(H * .9)), "300")
 press("Start the test"); shot("08-test-ready")
 press("Start", scroll=False); time.sleep(4); shot("09-test-playing"); playing("test")
 time.sleep(13); shot("10-test-question"); see("Clean and relaxed?")
@@ -102,13 +106,15 @@ press("Stop", scroll=False); press("Stop the test", scroll=False)
 
 press("Do it now"); shot("11-session-ready")
 press("Start", scroll=False); time.sleep(5); shot("12-warm-up"); skip(); shot("13-change")
-time.sleep(26); shot("14-playing"); playing("first tempo")
+time.sleep(28); shot("14-playing"); playing("mid tempo"); time.sleep(6); shot("14b-playing")
 
 # Screen off: the session goes on.
 adb("shell", "input", "keyevent", "KEYCODE_SLEEP"); time.sleep(20); check(); playing("screen off")
 print(adb("shell", "dumpsys", "notification", "--noredact")[:0])
 adb("shell", "input", "keyevent", "KEYCODE_WAKEUP"); adb("shell", "wm", "dismiss-keyguard"); time.sleep(2); shot("15-after-screen-off")
 
+# The first tempo is the steady one, not rated: on to the easy playing, then to a rated one.
+skip(); go(); time.sleep(4); skip(); go(); time.sleep(6); shot("15b-rated-tempo")
 skip(); shot("16-rating"); see("I got tense"); press("Clean", scroll=False); shot("17-rated"); see("next")
 
 # Killed in the middle: the session is still there.

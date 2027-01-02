@@ -15,26 +15,52 @@ class EngineTest {
 
     private val slowLate = listOf(0.6, 1.0, 1.2, 1.4).map { test.copy(singles = (200 * it).toInt(), leftOpenClose = (165 * it).toInt()) }
 
-    @Test fun `every session fits in 30 minutes and uses most of it`() {
-        for (t in slowLate) for (k in Kind.entries) for (phase in 1..2) {
+    private val fast = test.copy(singles = 230, rightOpenClose = 200, leftOpenClose = 200)
+    private fun SessionPlan.tempos() = blocks.filter { it.type == BlockType.TEMPO }
+
+    @Test fun `every session lasts about half an hour`() {
+        for (t in slowLate + fast) for (k in Kind.entries) for (phase in 1..2) {
             val m = build(k, phase, t = t).millis / 60_000.0
-            assertTrue(m in 26.0..30.0, "$k$phase at ${t.singles}: $m min")
+            assertTrue(m in 21.0..33.0, "$k$phase at ${t.singles}: $m min")
         }
+    }
+
+    @Test fun `mid tempos are always there and never go up`() {
+        assertEquals(listOf(140, 160, 180, 195, 205), build(Kind.B, 1, t = fast).tempos().map { it.bpm })
+        assertEquals(listOf(true, false, false, false, false), build(Kind.B, 1, t = fast).tempos().map { it.steady })
+        // 140 is already the lowest: no double.
+        assertEquals(listOf(140, 155, 170, 180), build(Kind.B, 1).tempos().map { it.bpm })
+        // Ten raises later the fast ones have moved away: one halfway comes in.
+        var p = Progress()
+        repeat(20) { val s = build(Kind.B, 1, p = p); p = Progression.apply(p, s, rate(s, BlockResult(Rating.CLEAN)), false) }
+        val late = build(Kind.B, 1, p = p).tempos()
+        assertEquals(140, late[0].bpm)
+        assertEquals(listOf(true, true, false), late.take(3).map { it.steady })
+        assertTrue(late[1].bpm in 155..170 && late.last().bpm > 210, late.map { it.bpm }.toString())
+        for (k in Kind.entries) for (ph in 1..2) if (k != Kind.D || ph == 1) assertTrue(build(k, ph, t = fast).tempos().first().let { it.steady || it.bpm <= 150 }, "$k$ph")
+    }
+
+    @Test fun `the slowest tempo takes the special sticks or pad`() {
+        assertEquals(Gear.HEAVY, build(Kind.B, 1, t = fast).tempos()[0].gear)
+        assertTrue(build(Kind.B, 1, t = fast).tempos().drop(1).all { it.gear == Gear.BASE })
+        assertEquals(120, build(Kind.C, 1, t = fast).tempos()[0].bpm)
+        assertEquals(Gear.DEAD, build(Kind.C, 1, t = fast).tempos()[0].gear)
+    }
+
+    @Test fun `ladders are whole at every tempo and end on the longest group`() {
+        val b = build(Kind.B, 1, t = fast).tempos()
+        assertEquals(1, b.map { it.segments }.distinct().size)
+        for (k in listOf(Kind.A, Kind.B, Kind.C, Kind.D)) for (x in build(k, 1, t = fast).tempos()) {
+            assertEquals(x.segments.maxOf { it.beats }, x.segments.last().beats, "$k ${x.title}")
+        }
+        assertEquals(listOf(2, 4, 8, 16, 32, 64, 1, 2, 4, 8, 16, 32, 64), Phrase.of(b[0].segments).map { it.each })
     }
 
     @Test fun `light sessions are shorter and not rated`() {
         for (k in Kind.entries) for (phase in 1..2) {
             val p = build(k, phase, light = true)
-            assertTrue(p.millis < build(k, phase).millis * 0.75, "$k$phase")
+            assertTrue(p.millis < build(k, phase).millis * 0.85, "$k$phase")
             assertTrue(p.blocks.none { it.rated })
-        }
-    }
-
-    @Test fun `blocks never run over and lose at most half a minute`() {
-        for (t in slowLate) for (k in Kind.entries) for (phase in 1..2) for (b in build(k, phase, t = t).blocks.filter { it.type == BlockType.TEMPO }) {
-            val target = if (k == Kind.A) 240_000 else 300_000
-            assertTrue(b.millis in target - 40_000L..target.toLong(), "$k$phase ${b.title} @${b.bpm}: ${b.millis / 1000}s")
-            assertEquals(0, b.beats % 2, "half bars at least")
         }
     }
 
@@ -61,7 +87,7 @@ class EngineTest {
         assertEquals(listOf(Gear.DEAD) + List(3) { Gear.BASE }, tempos(Kind.A, 2))
         assertEquals(listOf(Gear.HEAVY) + List(3) { Gear.BASE }, tempos(Kind.B, 1))
         assertEquals(listOf(Gear.DEAD) + List(3) { Gear.BASE }, tempos(Kind.C, 1))
-        assertEquals(List(3) { Gear.BASE }, tempos(Kind.D, 1))
+        assertEquals(List(4) { Gear.BASE }, tempos(Kind.D, 1))
         assertEquals(Gear.HEAVY_DEAD, build(Kind.B, 1).blocks[0].gear)
         assertEquals(Gear.HEAVY, build(Kind.C, 1).blocks[0].gear)
         assertEquals(120, build(Kind.C, 1).blocks[1].bpm)
@@ -109,14 +135,14 @@ class EngineTest {
         for (bad in listOf(BlockResult(Rating.CLEAN, tense = true), BlockResult(Rating.SHAKY))) {
             val s = build(Kind.D, 1)
             var p = Progression.apply(Progress(), s, rate(s, clean), false)
-            p = Progression.apply(p, s, rate(s, clean) + (1 to bad), false)
+            p = Progression.apply(p, s, rate(s, clean) + (s.blocks.indexOfFirst { it.rated } to bad), false)
             p = Progression.apply(p, s, rate(s, clean), false)
-            assertEquals(130, build(Kind.D, 1, p = p).blocks[1].bpm)
+            assertEquals(130, build(Kind.D, 1, p = p).blocks.first { it.rated }.bpm)
         }
         val s = build(Kind.D, 1)
         var p = Progression.apply(Progress(), s, rate(s, clean), false)
         p = Progression.apply(p, s, rate(s, clean), pain = true)
-        assertEquals(130, build(Kind.D, 1, p = p).blocks[1].bpm)
+        assertEquals(130, build(Kind.D, 1, p = p).blocks.first { it.rated }.bpm)
     }
 
     @Test fun `a broken tempo goes down alone, an unfinished session never raises`() {
@@ -215,12 +241,21 @@ class EngineTest {
             val clicks = (0..end step 256).flatMap { c.clicks(it, it + 256) }
             assertEquals(4, clicks.count { it.kind == ClickKind.COUNT_IN })
             assertEquals(b.beats, clicks.size - 4, "one click per beat, none after the end")
-            val changes = clicks.filter { it.kind == ClickKind.CHANGE }
-            assertEquals(b.segments.size, changes.size)
-            changes.forEachIndexed { i, cl ->
-                assertEquals(((4 + c.startBeat(i)) * 60.0 * sr / b.bpm).toLong(), cl.frame)
+            val at = clicks.associateBy { it.frame }
+            b.segments.indices.forEach { i ->
+                val c0 = at[((4 + c.startBeat(i)) * 60.0 * sr / b.bpm).toLong()]
+                assertTrue(c0 != null && c0.kind in setOf(ClickKind.CHANGE, ClickKind.BAR), "$k$ph group $i")
             }
         }
+    }
+
+    @Test fun `in short groups the high click marks the pattern, not every group`() {
+        fun kinds(seg: List<Segment>) = ClickTrack(seg, 120, 48_000, 0).let { c -> c.clicks(0, 48_000L * 30).map { it.kind.name.take(2) } }
+        fun g(b: Int, u: Sub, h: String) = Segment(b, u, h, Motion.WRIST)
+        val two = List(3) { listOf(g(1, Sub.EIGHTH, "RL"), g(1, Sub.SIXTEENTH, "RL")) }.flatten()
+        assertEquals("CH BA CH BA CH BA", kinds(two).joinToString(" "))
+        val one = List(2) { listOf(g(2, Sub.EIGHTH, "R"), g(2, Sub.EIGHTH, "L")) }.flatten()
+        assertEquals("CH BE BA BE CH BE BA BE", kinds(one).joinToString(" "))
     }
 
     @Test fun `subdivision clicks and resume from the middle`() {
@@ -234,13 +269,35 @@ class EngineTest {
         assertNull(c.position(24_000L * 9))
     }
 
-    @Test fun `the voice names only what changes, and stays quiet in short groups`() {
-        val r = Segment(16, Sub.EIGHTH, "R", Motion.WRIST)
-        assertEquals("open close", Cues.change(r, r.copy(motion = Motion.OPEN_CLOSE)))
-        assertEquals("left", Cues.change(r, r.copy(sticking = "L")))
-        assertEquals("both, sixteenths", Cues.change(r, r.copy(sticking = "RL", sub = Sub.SIXTEENTH)))
-        assertNull(Cues.change(r, r))
-        assertNull(Cues.change(r.copy(beats = 4), r.copy(beats = 4, sticking = "L")))
+    @Test fun `the voice always names what comes next, before it comes`() {
+        val b = build(Kind.B, 1, t = fast).tempos()[1]
+        val said = Cues.of(b.segments, b.bpm)
+        assertEquals("Next, 1 bar each, right", said[0].text)
+        assertTrue(said.any { it.text == "Next, 1 beat each, both, right leads" }, said.toString())
+        for (k in Kind.entries) for (ph in 1..2) for (x in build(k, ph, t = fast).blocks.filter { it.hasClick }) {
+            val starts = x.segments.runningFold(0) { a, s -> a + s.beats }
+            for (c in Cues.of(x.segments, x.bpm)) {
+                // The announced hand is the one of the first group that starts after the words.
+                val next = starts.indexOfFirst { it > c.beat }
+                val hand = Regex("(?:^Next, |each, )(right|left)$|(?:^Next, |each, )(right|left), ").find(c.text)?.let { m -> m.groupValues.drop(1).first { it.isNotEmpty() } }
+                if (hand != null && "leads" !in c.text) {
+                    val phrase = "each" in c.text
+                    val seg = if (phrase) Phrase.of(x.segments).first { it.startBeat > c.beat }.segments[0] else x.segments[next]
+                    assertEquals(hand, seg.shortHands.substringBefore(" "), "$k$ph ${x.title}: $c")
+                }
+                assertTrue(c.beat >= 0)
+            }
+        }
+    }
+
+    @Test fun `a phrase says what repeats`() {
+        val p = Phrase.of(build(Kind.B, 1).tempos()[0].segments)
+        assertEquals("2 beats" to "Right → Left", p[0].length to p[0].description)
+        assertEquals("1 beat" to "8ths → 16ths", p[6].length to p[6].description)
+        assertTrue(p[0].quick && p[6].quick && !p[5].quick)
+        val d = Phrase.of(build(Kind.D, 1).tempos()[0].segments)[0]
+        assertEquals("Right 8ths → Left 8ths → Both 16ths", d.description)
+        assertEquals(6, Notation.rows(build(Kind.D, 1).tempos()[0].segments)[0].beats)
     }
 
     @Test fun `left-handers get the mirror image`() {
@@ -254,6 +311,26 @@ class EngineTest {
             assertEquals(0, b.cues.first().atSec)
             assertTrue(b.cues.zipWithNext().all { (x, y) -> y.atSec - x.atSec >= 10 })
             assertTrue(b.cues.last().atSec <= b.freeSeconds - 10)
+        }
+    }
+
+    @Test fun `the notation shows every stroke of every block, in the right place`() {
+        for (k in Kind.entries) for (ph in 1..2) for (b in build(k, ph).blocks.filter { it.hasClick }) {
+            val written = Notation.rows(b.segments).joinToString("") { row -> Notation.beats(b.segments, row).joinToString("") { it.hands } }
+            val played = b.segments.joinToString("") { s -> (0 until s.beats * s.sub.perBeat).map { s.handAt(it) }.joinToString("") }
+            assertEquals(played, written, "$k$ph ${b.title}")
+        }
+    }
+
+    @Test fun `a bar can hold two groups, notes stay inside and never overlap`() {
+        val seg = listOf(Segment(2, Sub.EIGHTH, "R", Motion.WRIST), Segment(2, Sub.THIRTY_SECOND, "RL", Motion.OPEN_CLOSE), Segment(2, Sub.TWELFTH, "B", Motion.WRIST))
+        val rows = listOf(RowView(0, 4), RowView(4, 2))
+        assertEquals(listOf("RR", "RR", "RLRLRLRL", "RLRLRLRL"), Notation.beats(seg, rows[0]).map { it.hands })
+        assertEquals(listOf(true, false, true, false), Notation.beats(seg, rows[0]).map { it.motionChanges })
+        for (width in listOf(280f, 340f, 420f)) for (row in rows) {
+            val heads = Notation.layout(Notation.beats(seg, row), width).filterIsInstance<Shape.Head>()
+            assertTrue(heads.first().x - heads.first().w / 2 > 4f && heads.last().x + heads.last().w / 2 < width - 4f)
+            assertTrue(heads.zipWithNext().all { (a, c) -> c.x - a.x > (a.w + c.w) / 2 })
         }
     }
 }

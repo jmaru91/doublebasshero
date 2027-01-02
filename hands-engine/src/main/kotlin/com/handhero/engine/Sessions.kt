@@ -41,6 +41,28 @@ object Tempos {
     fun step(track: String): Int = if (isHalf(track)) 3 else 5
     fun deadPadDrop(track: String): Int = if (isHalf(track)) 10 else 20
 
+    /**
+     * The mid tempo each exercise always keeps, however fast the rest gets: none for the
+     * five-minute runs, which are their own exercise.
+     */
+    fun steady(kind: Kind, phase: Int): Int? = when (kind) {
+        Kind.A -> 100
+        Kind.B -> 140
+        Kind.C -> if (phase == 1) 140 else 70
+        Kind.D -> if (phase == 1) 120 else null
+    }
+
+    /** The steady tempos under [lowest]: the mid tempo, and one halfway when the gap gets wide. */
+    fun steadyBelow(kind: Kind, phase: Int, lowest: Int): List<Int> {
+        val mid = steady(kind, phase) ?: return emptyList()
+        val unit = if (kind == Kind.C && phase == 2) 5 else 10
+        return when {
+            lowest - mid < unit -> emptyList()
+            lowest - mid < unit * 9 / 2 -> listOf(mid)
+            else -> listOf(mid, round5((mid + lowest) / 2.0))
+        }
+    }
+
     /** Starting tempos on the normal sticks and rebound pad. Phase 1 = weeks 1–3, 2 = from week 5. */
     fun start(kind: Kind, phase: Int, t: TestResult): List<Int> {
         val scale = t.singles / 200.0
@@ -78,7 +100,24 @@ object SessionBuilder {
 
     fun build(kind: Kind, phase: Int, light: Boolean, test: TestResult, progress: Progress, bag: Bag, leftHanded: Boolean = false): SessionPlan {
         val starts = Tempos.start(kind, phase, test)
-        val all = starts.indices.map { i -> tempoBlock(kind, phase, i, starts[i], test, progress, bag, light) }
+        val usual = bag.adapt(Gear.BASE)
+        val special = bag.adapt(gearFor(kind, phase))
+        val first = "${kind.name}$phase-0"
+        fun drop(g: Gear) = if (g.pad == Pad.DEAD) Tempos.deadPadDrop(first) else 0
+        // The lowest growing tempo, as on a rebound pad. It starts on the special gear and keeps
+        // its tempo when a steady one takes that gear over.
+        val from = if (progress.key(first, usual) in progress.bpm) usual else special
+        val lowest = progress.bpmFor(first, from, starts[0]) + drop(from)
+        val steady = Tempos.steadyBelow(kind, phase, lowest)
+        // Sticks or pad that are not the usual ones go with the slowest tempo of the day.
+        val slow = steady.mapIndexed { i, bpm -> steadyBlock(kind, phase, bpm, if (i == 0) special else usual) }
+        // The five minutes of ch. 18 don't get shorter: there the mid tempo takes the place of the lowest one.
+        val skip = if (kind == Kind.B && phase == PHASE_TWO) steady.size else 0
+        val growing = starts.indices.drop(skip).map { i ->
+            if (i == 0) tempoBlock(kind, phase, 0, lowest, test, progress, if (steady.isEmpty()) special else usual, light)
+            else tempoBlock(kind, phase, i, starts[i], test, progress, usual, light)
+        }
+        val all = slow + growing
         val work = if (light) all.take(2) else all
         val blocks = buildList {
             add(warmup(kind, bag))
@@ -101,48 +140,54 @@ object SessionBuilder {
             freeSeconds = Exercises.COUNTDOWN_SEC, cues = Exercises.countdownWarmup,
         )
 
-    private fun gearFor(kind: Kind, phase: Int, i: Int): Gear = when {
-        i > 0 -> Gear.BASE
+    /** What the slowest tempo is played with. */
+    private fun gearFor(kind: Kind, phase: Int): Gear = when {
         kind == Kind.A && phase >= PHASE_TWO -> Gear.DEAD
         kind == Kind.B -> Gear.HEAVY
         kind == Kind.C -> Gear.DEAD
         else -> Gear.BASE
     }
 
-    private fun tempoBlock(kind: Kind, phase: Int, i: Int, start: Int, test: TestResult, progress: Progress, bag: Bag, light: Boolean): Block {
-        val gear = bag.adapt(gearFor(kind, phase, i))
+    private class Exercise(val title: String, val tip: String, val segments: List<Segment>)
+
+    private fun exercise(kind: Kind, phase: Int, slow: Boolean, bpm: Int): Exercise = when (kind) {
+        Kind.A -> if (phase == PHASE_ONE) Exercise(
+            "Quarters to 8ths",
+            if (slow) "Everything open / close, quarters too. Keep the same motion when the 8ths start."
+            else "Quarters by wrist, 8ths open / close. The wrist keeps moving as if it still played quarters.",
+            Exercises.quarterEighth(bpm, if (slow) Motion.OPEN_CLOSE else Motion.WRIST),
+        ) else Exercise("Same sound", "Wrist and open / close must sound identical: same volume, same spacing, no shuffle.", Exercises.sameSound(bpm))
+        Kind.B -> if (phase == PHASE_ONE) Exercise("Starters 1 and 2", "Every longer group must feel exactly like the short one before it.", Exercises.starters(bpm))
+        else Exercise("Single stroke builder", "The leading hand never notices the other one coming in. The second hand lands exactly in between.", Exercises.strokeBuilder(Exercises.beatsFor(300, bpm)))
+        Kind.C -> if (phase == PHASE_ONE) Exercise("Pyramid", "8ths and 12ths by wrist, 16ths open / close. Land on the new speed at once.", Exercises.pyramid(bpm))
+        else Exercise("Alternated pyramid", "Wrist up to the triplets, open / close on the fastest row. Flat volume.", Exercises.alternatedPyramid(bpm))
+        Kind.D -> if (phase == PHASE_ONE) Exercise("Starter 3", "Each hand plays twice the group. Breathe, and stay relaxed when both come together.", Exercises.starterThree(bpm))
+        else Exercise("Five minutes", "If you stiffen up, drop to triplets or 8ths without stopping, breathe, and go back to 16ths.", Exercises.nonStop(Exercises.beatsFor(300, bpm)))
+    }
+
+    /** A mid tempo that never goes up, so it is never forgotten. Not rated. */
+    private fun steadyBlock(kind: Kind, phase: Int, base: Int, gear: Gear): Block {
+        val bpm = base - if (gear.pad == Pad.DEAD) Tempos.deadPadDrop("${kind.name}$phase-0") else 0
+        val e = exercise(kind, phase, slow = true, bpm)
+        return Block(BlockType.TEMPO, e.title, gear, "Mid tempo: this one stays here while the others go up. ${e.tip}", bpm, e.segments, steady = true)
+    }
+
+    private fun tempoBlock(kind: Kind, phase: Int, i: Int, start: Int, test: TestResult, progress: Progress, gear: Gear, light: Boolean): Block {
         val weak = test.weakSticking
-        // One tempo in four of session C goes to doubles or paradiddles when they lag behind.
+        // One of the growing tempos of session C goes to doubles or paradiddles when they lag behind.
         if (kind == Kind.C && i == 1 && weak != null) {
             val name = if (weak == "RRLL") "Doubles" else "Paradiddles"
             val track = "C$phase-${if (weak == "RRLL") "D" else "P"}S"
             val bpm = progress.bpmFor(track, gear, round5(min(test.doubles, test.paradiddle) * 0.85).coerceAtLeast(60))
             return Block(
                 BlockType.TEMPO, name, gear, "Play every stroke with the wrist, don't leave the second one to the rebound.",
-                bpm, Exercises.stickingWork(Exercises.beatsFor(300, bpm), weak), track = track, rated = !light,
+                bpm, Exercises.stickingWork(bpm, weak), track = track, rated = !light,
             )
         }
         val track = "${kind.name}$phase-$i"
         val bpm = progress.bpmFor(track, gear, start)
-        val total = Exercises.beatsFor(if (kind == Kind.A) 240 else 300, bpm)
-        val (title, tip, segments) = when (kind) {
-            Kind.A -> if (phase == PHASE_ONE) {
-                val q = if (i < 2) Motion.OPEN_CLOSE else Motion.WRIST
-                Triple(
-                    "Quarters to 8ths",
-                    if (i < 2) "Everything open / close, quarters too. Keep the same motion when the 8ths start."
-                    else "Quarters by wrist, 8ths open / close. The wrist keeps moving as if it still played quarters.",
-                    Exercises.quarterEighth(total, q),
-                )
-            } else Triple("Same sound", "Wrist and open / close must sound identical: same volume, same spacing, no shuffle.", Exercises.sameSound(total))
-            Kind.B -> if (phase == PHASE_ONE) Triple("Starters 1 and 2", "Every longer group must feel exactly like the short one before it.", Exercises.starters(total, if (i == 3) 8 else 16))
-            else Triple("Single stroke builder", "The leading hand never notices the other one coming in. The second hand lands exactly in between.", Exercises.strokeBuilder(total))
-            Kind.C -> if (phase == PHASE_ONE) Triple("Pyramid", "8ths and 12ths by wrist, 16ths open / close. Land on the new speed at once.", Exercises.pyramid(total))
-            else Triple("Alternated pyramid", "Wrist up to the triplets, open / close on the fastest row. Flat volume.", Exercises.alternatedPyramid(total))
-            Kind.D -> if (phase == PHASE_ONE) Triple("Starter 3", "Each hand plays twice the group. Breathe, and stay relaxed when both come together.", Exercises.starterThree(total))
-            else Triple("Five minutes", "If you stiffen up, drop to triplets or 8ths without stopping, breathe, and go back to 16ths.", Exercises.nonStop(total))
-        }
-        return Block(BlockType.TEMPO, title, gear, tip, bpm, segments, track = track, rated = !light)
+        val e = exercise(kind, phase, slow = i < 2, bpm)
+        return Block(BlockType.TEMPO, e.title, gear, e.tip, bpm, e.segments, track = track, rated = !light)
     }
 
     private fun easy(gear: Gear) = Block(

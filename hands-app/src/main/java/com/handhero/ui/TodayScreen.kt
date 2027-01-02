@@ -51,6 +51,7 @@ fun TodayScreen(data: AppData, store: Store, session: SessionController, today: 
         return@Page
     }
     val first = data.tests.isEmpty()
+    var typing by rememberSaveable { mutableStateOf(false) }
     if (data.testDue(today)) Card(border = C.speed) {
         Label(if (first) "Start here" else "Test week", color = C.speedSoft)
         Hud("The test", 28.sp)
@@ -60,6 +61,8 @@ fun TodayScreen(data: AppData, store: Store, session: SessionController, today: 
         )
         Body("Normal sticks, rebound pad. Warm up for five minutes first.", color = C.muted, size = 13.sp)
         PrimaryButton("Start the test", { session.startTest(today) })
+        if (first) GhostButton("I know my results", { typing = true }, Modifier.fillMaxWidth())
+        if (typing) TestEntry({ typing = false }) { store.addTest(it, today) }
         if (first) Body("Until then the plan assumes 200 BPM singles by wrist.", color = C.muted, size = 13.sp)
     }
     data.lightOffer(today)?.let { w ->
@@ -130,9 +133,9 @@ private fun SessionCard(plan: SessionPlan, feetToo: Boolean, onStart: () -> Unit
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         plan.blocks.forEach { b ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (b.hasClick) "${b.bpm}" else "–", style = hud(22.sp, color = if (b.rated) plan.kind.color() else C.dim), modifier = Modifier.width(52.dp))
+                Text(if (b.hasClick) "${b.bpm}" else "–", style = hud(22.sp, color = if (b.rated) plan.kind.color() else if (b.steady) C.textSoft else C.dim), modifier = Modifier.width(52.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(b.title, color = C.text, fontSize = 15.sp)
+                    Text(b.title + if (b.steady) ", mid tempo" else "", color = C.text, fontSize = 15.sp)
                     Text(b.gear.title, color = if (b.gear == Gear.BASE || b.gear == Gear.HANDS) C.muted else C.left, fontSize = 13.sp)
                 }
                 Text("${(b.millis + 30_000) / 60_000} min", color = C.muted, fontSize = 14.sp)

@@ -89,5 +89,5 @@ fun SessionGuide() = Card {
             if (open == k) GuideText(k)
         }
     }
-    Body("Each one takes about 30 minutes, once a week: warm-up, the exercise at three or four tempos, a slow ending.", color = C.muted, size = 13.sp)
+    Body("Each one takes about 30 minutes, once a week: warm-up, the exercise from slow to fast tempos, a slow ending.", color = C.muted, size = 13.sp)
 }
